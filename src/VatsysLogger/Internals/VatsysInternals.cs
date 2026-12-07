@@ -128,6 +128,15 @@ namespace VatsysLogger.Internals
         internal static readonly InternalTarget<PauseFreezePatch> PauseFreeze =
             Target("Keeping aircraft during a paused playback", PauseFreezePatch.Apply);
 
+        /// <summary>
+        /// The recorded time on messages and on the menu bar clock during playback: a patch
+        /// after the <c>GenericMessage</c> constructor and <c>MainForm.UpdateClock</c>, see
+        /// <see cref="PlaybackClockPatch"/>. vatSys reads the computer's clock in both and the
+        /// public API cannot change either. When this is missing both show the time of playing.
+        /// </summary>
+        internal static readonly InternalTarget<PlaybackClockPatch> PlaybackClock =
+            Target("Recorded time in playback", PlaybackClockPatch.Apply);
+
         internal static void Report(string message)
         {
             try

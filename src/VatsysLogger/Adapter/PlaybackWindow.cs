@@ -327,7 +327,8 @@ namespace VatsysLogger
             // One take is one batch: what became due together since the last tick.
             _driver.Add(_server.TakeOperations());
             var onPlayback = IsOnPlayback();
-            _effects.Apply(onPlayback, _server.Speed, _suppressAlerts.Selected, _server.IsPaused);
+            var server = _server;
+            _effects.Apply(onPlayback, server.Speed, _suppressAlerts.Selected, server.IsPaused, () => _recordingStart + server.Position);
             if (onPlayback)
             {
                 _driver.Tick(_driverWall.Elapsed);
