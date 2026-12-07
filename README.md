@@ -96,6 +96,8 @@ While a recording is selected, the connect window shows a **Playback** server wi
 | Forward | Jumps one minute ahead. |
 | Speed | 1x, 2x, 4x, 8x or 16x. Ground speeds and history dots stay as they were recorded. |
 | Position bar | Shows the start time, the end time and the current time in UTC. Click a later point to jump there. |
+| Suppress alerts | While it is selected, vatSys raises no alert during playback. It starts unselected each time the window opens. |
+| Play audio | Not available yet. It is the place for frequency audio, see the [roadmap](#roadmap). |
 
 Close the playback window to end playback. The connect window and your saved login go back to what they were.
 

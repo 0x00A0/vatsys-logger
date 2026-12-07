@@ -33,6 +33,7 @@ namespace VatsysLogger
         private const int SpeedWidth = 40;
         private const int CaptionWidth = 56;
         private const int IconWidth = 40;
+        private const int OptionWidth = 170;
         private static readonly int[] Speeds = { 1, 2, 4, 8, 16 };
 
         /// <summary>How far the forward button moves playback.</summary>
@@ -41,6 +42,7 @@ namespace VatsysLogger
         private readonly IconButton _play;
         private readonly IconButton _forward;
         private readonly ChoiceButton[] _speeds;
+        private readonly ChoiceButton _suppressAlerts;
         private readonly TextLabel _file;
         private readonly TextLabel _controller;
         private readonly TextLabel _first;
@@ -57,6 +59,7 @@ namespace VatsysLogger
         /// <summary>Null when this vatSys cannot be patched; playback then runs at 1x only.</summary>
         private readonly PlaybackSpeedPatch _speedPatch;
         private readonly Action<PlaybackMessage> _sendMessage;
+        private readonly AlertSuppressionPatch _alertPatch;
 
         private PlaybackServer _server;
         private Action _restoreEntry;
@@ -78,7 +81,8 @@ namespace VatsysLogger
             const int barWidth = lastX - Gap - barX;
             const int buttonsY = barY + (2 * row) + m;
             const int speedX = m + (2 * (IconWidth + Gap)) + Gap;
-            const int statusY = buttonsY + WindowLayout.ButtonHeight + m;
+            const int optionsY = buttonsY + WindowLayout.ButtonHeight + m;
+            const int statusY = optionsY + WindowLayout.ButtonHeight + m;
             const int statusHeight = 2 * row;
 
             WindowLayout.FixedDialog(this, "Playback", "VatsysLoggerPlayback", ClientWidth, statusY + statusHeight + m);
@@ -105,6 +109,14 @@ namespace VatsysLogger
                 _speeds[i] = WindowLayout.Choice(this, speedX + CaptionWidth + (i * (SpeedWidth + Gap)), buttonsY, SpeedWidth, speed.ToString(CultureInfo.InvariantCulture) + "x");
                 _speeds[i].Click += (s, e) => Guard(() => ChangeSpeed(speed));
             }
+
+            VatsysInternals.AlertSuppression.TryGet(out _alertPatch);
+            _suppressAlerts = WindowLayout.Choice(this, m, optionsY, OptionWidth, "Suppress alerts");
+            _suppressAlerts.Enabled = _alertPatch != null;
+            _suppressAlerts.Click += (s, e) => _suppressAlerts.Selected = !_suppressAlerts.Selected;
+
+            // Playing the audio of the frequencies is not built yet; the option is shown, never selectable.
+            WindowLayout.Choice(this, m + OptionWidth + Gap, optionsY, OptionWidth, "Play audio").Enabled = false;
 
             _status = WindowLayout.Text(this, m, statusY, ClientWidth - (2 * m), statusHeight);
 
@@ -319,6 +331,7 @@ namespace VatsysLogger
             _driver.Add(_server.TakeOperations());
             var onPlayback = IsOnPlayback();
             _speedPatch?.SetSpeed(onPlayback ? _server.Speed : 1);
+            _alertPatch?.SetSuppressed(onPlayback && _suppressAlerts.Selected);
             if (onPlayback)
             {
                 _driver.Tick(_driverWall.Elapsed);
@@ -463,6 +476,7 @@ namespace VatsysLogger
             _connectWindowLock = null;
             _driver.Clear();
             _speedPatch?.SetSpeed(1);
+            _alertPatch?.SetSuppressed(false);
             _server?.Dispose();
             _server = null;
             _offering = false;

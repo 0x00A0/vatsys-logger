@@ -110,6 +110,14 @@ namespace VatsysLogger.Internals
         internal static readonly InternalTarget<Action<PlaybackMessage>> SendMessage =
             Target("Text messages in playback", PlaybackMessageDisplay.Resolve);
 
+        /// <summary>
+        /// The Suppress alerts option of playback: a patch on <c>Alerts.AddAlert</c>, see
+        /// <see cref="AlertSuppressionPatch"/>. The public API has no call that keeps vatSys
+        /// from raising alerts. When this is missing the option cannot be selected.
+        /// </summary>
+        internal static readonly InternalTarget<AlertSuppressionPatch> AlertSuppression =
+            Target("Suppressing alerts in playback", AlertSuppressionPatch.Apply);
+
         internal static void Report(string message)
         {
             try
