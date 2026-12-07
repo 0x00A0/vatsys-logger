@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # MinVer reads tags and history to work out the version
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # The tests compile the pure-logic sources only, so they need no vatSys.
+      - name: Test
+        run: dotnet test tests/VatsysLogger.Tests -c Release
+
+      # vatSys.exe is a compile-time reference that may not be redistributed, so each
+      # run downloads the official installer and unpacks it without installing.
+      - name: Download and extract vatSys
+        run: |
+          curl -sSL https://vatsys.sawbe.com/downloads/vatSysSetup.zip -o vatsys.zip
+          7z x vatsys.zip
+          Start-Process msiexec -ArgumentList '/a','vatSysSetup.msi','/qn',"TARGETDIR=$env:RUNNER_TEMP\vatsys" -Wait
+          if (-not (Test-Path "$env:RUNNER_TEMP\vatsys\bin\vatSys.exe")) {
+            throw "vatSys.exe not found after extracting the installer"
+          }
+
+      - name: Build
+        run: dotnet build src/VatsysLogger/VatsysLogger.csproj -c Release "-p:VatSysDir=$env:RUNNER_TEMP\vatsys"

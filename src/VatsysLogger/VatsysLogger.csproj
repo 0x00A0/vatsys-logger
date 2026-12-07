@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The vatSys install to compile against. CI passes the folder it extracted the official installer into. -->
+    <VatSysDir Condition="'$(VatSysDir)' == ''">C:\Program Files (x86)\vatSys</VatSysDir>
+    <!-- Version numbers come from v* git tags. -->
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+  </PropertyGroup>
+
+  <!-- vatSys assemblies are compile-time references only. They are never copied or committed. -->
+  <ItemGroup>
+    <Reference Include="vatSys">
+      <HintPath>$(VatSysDir)\bin\vatSys.exe</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MinVer" Version="6.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- MinVer sets AssemblyVersion to Major.0.0.0 only; the menu shows the full number. -->
+  <Target Name="UseFullVersionNumber" AfterTargets="MinVer">
+    <PropertyGroup>
+      <AssemblyVersion>$(MinVerMajor).$(MinVerMinor).$(MinVerPatch).0</AssemblyVersion>
+      <FileVersion>$(MinVerMajor).$(MinVerMinor).$(MinVerPatch).0</FileVersion>
+    </PropertyGroup>
+  </Target>
+
+</Project>
