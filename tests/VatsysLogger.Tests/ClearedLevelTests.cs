@@ -80,5 +80,22 @@ namespace VatsysLogger.Tests
         {
             Assert.Null(ClearedLevel.Parse(recorded));
         }
+
+        [Theory]
+        [InlineData("24000", -1, 24000, 35000, true)]
+        [InlineData("24000", -1, 23000, 35000, false)]
+        [InlineData("24000", 3000, 24000, 35000, false)]
+        [InlineData("0", -1, 35000, 35000, true)]
+        [InlineData("0", -1, 24000, 35000, false)]
+        [InlineData("-1", -1, -1, 35000, true)]
+        [InlineData("-1", -1, 24000, 35000, false)]
+        [InlineData("12884901895000", 3000, 7000, 35000, true)]
+        [InlineData("12884901895000", -1, 7000, 35000, false)]
+        public void A_level_is_set_when_the_record_holds_exactly_it(string recorded, int lower, int upper, int requested, bool isSet)
+        {
+            var record = new FdrStatus(FdrState.Controlled, true, lower, upper, requested);
+
+            Assert.Equal(isSet, ClearedLevel.Parse(recorded).IsSetOn(record));
+        }
     }
 }
