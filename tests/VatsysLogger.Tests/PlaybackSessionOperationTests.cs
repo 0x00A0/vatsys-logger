@@ -1,0 +1,183 @@
+// Copyright (C) 2026 Xinrui WAN
+// This file is part of vatSys Logger, licensed under the GNU GPL v3 or later,
+// with the additional permission in LICENSE-EXCEPTION.
+
+using System;
+using System.Collections.Generic;
+using VatsysLogger.Core;
+using Xunit;
+
+namespace VatsysLogger.Tests
+{
+    public class PlaybackSessionOperationTests : PlaybackSessionTestBase
+    {
+        private const string Operations =
+            LoginRecord +
+            "[2026-12-06 12:00:01.000 RX]\r\n" +
+            "$FPTST123:*A:I:B738:450:ZZAA:1200:1200:FL350:ZZBB:1:30:3:0:ZZCC:a plan:DCT\r\n" +
+            "[2026-12-06 12:00:02.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:EST:TST123:ZZAA:0:0:2026-12-06T12:10:00.0000000Z\r\n" +
+            "[2026-12-06 12:00:03.000 RX]\r\n" +
+            "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0\r\n" +
+            "[2026-12-06 12:00:04.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:IT:TST123\r\n" +
+            "[2026-12-06 12:00:04.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:BC:TST123:1234\r\n" +
+            "[2026-12-06 12:00:04.500 TX]\r\n" +
+            "$HOZZZZ_APP:ZZZZ_CTR:TST123\r\n" +
+            "[2026-12-06 12:00:05.000 RX]\r\n" +
+            "#TMZZZZ_CTR:ZZZZ_APP:Thanks\r\n";
+
+        private static string[] Describe(IEnumerable<RepeatedOperation> operations)
+        {
+            var described = new List<string>();
+            foreach (var operation in operations)
+            {
+                described.Add(operation switch
+                {
+                    ActivateOperation _ => "Activate " + operation.Aircraft,
+                    AcceptOrTrackOperation _ => "AcceptOrTrack " + operation.Aircraft,
+                    HandOffOperation handOff => "HandOff " + operation.Aircraft + " " + handOff.Controller,
+                    DropOperation _ => "Drop " + operation.Aircraft,
+                    CflOperation cfl => "Cfl " + operation.Aircraft + " " + cfl.Level.Lower + " " + cfl.Level.Upper,
+                    _ => throw new ArgumentException("Unknown operation"),
+                });
+            }
+
+            return described.ToArray();
+        }
+
+        [Fact]
+        public void Repeated_operations_come_out_at_the_recorded_time_of_their_sent_record_in_order()
+        {
+            var session = LoggedIn(Operations);
+
+            Assert.Equal(
+                new[] { "$FPTST123:*A:I:B738:450:ZZAA:1200:1200:FL350:ZZBB:1:30:3:0:ZZCC:a plan:DCT" },
+                session.AdvanceTo(S(1.999), out var first));
+            Assert.Empty(first);
+
+            Assert.Empty(session.AdvanceTo(S(2), out var second));
+            Assert.Equal(new[] { "Activate TST123" }, Describe(second));
+
+            Assert.Equal(
+                new[] { "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0", "$CQZZZZ_APP:@94835:BC:TST123:1234" },
+                session.AdvanceTo(S(4.5), out var third));
+            Assert.Equal(new[] { "AcceptOrTrack TST123", "HandOff TST123 ZZZZ_CTR" }, Describe(third));
+
+            Assert.Equal(new[] { "#TMZZZZ_CTR:ZZZZ_APP:Thanks" }, session.AdvanceTo(S(5), out var fourth));
+            Assert.Empty(fourth);
+        }
+
+        [Fact]
+        public void Repeated_operations_inside_a_fast_forwarded_start_come_out_at_once_in_order()
+        {
+            var session = LoggedIn(Operations);
+            var clock = new PlaybackClock(S(5));
+            Assert.True(clock.JumpTo(S(4.5), S(1)));
+            clock.Start(S(1000));
+
+            Assert.Equal(
+                new[]
+                {
+                    "$FPTST123:*A:I:B738:450:ZZAA:1200:1200:FL350:ZZBB:1:30:3:0:ZZCC:a plan:DCT",
+                    "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0",
+                    "$CQZZZZ_APP:@94835:BC:TST123:1234",
+                },
+                session.AdvanceTo(clock.PositionAt(S(1000)), out var operations));
+            Assert.Equal(new[] { "Activate TST123", "AcceptOrTrack TST123", "HandOff TST123 ZZZZ_CTR" }, Describe(operations));
+        }
+
+        [Fact]
+        public void Repeated_operations_inside_a_jump_forward_come_out_at_once_in_order()
+        {
+            var session = LoggedIn(Operations);
+            var clock = new PlaybackClock(S(5));
+            clock.Start(S(1000));
+            session.AdvanceTo(clock.PositionAt(S(1001)), out var before);
+            Assert.Empty(before);
+
+            Assert.True(clock.JumpTo(S(4), S(1001)));
+
+            session.AdvanceTo(clock.PositionAt(S(1001)), out var operations);
+            Assert.Equal(new[] { "Activate TST123", "AcceptOrTrack TST123" }, Describe(operations));
+        }
+
+        [Fact]
+        public void No_repeated_operation_comes_out_before_the_client_logs_in()
+        {
+            var session = Session(Operations);
+
+            session.AdvanceTo(S(5), out var operations);
+
+            Assert.Empty(operations);
+        }
+
+        private const string Echoes =
+            LoginRecord +
+            "[2026-12-06 12:00:01.000 RX]\r\n" +
+            "$FPTST123:*A:I:B738:450:ZZAA:1200:1200:FL350:ZZBB:1:30:3:0:ZZCC:a plan:DCT\r\n" +
+            "[2026-12-06 12:00:02.000 TX]\r\n" +
+            "$CQZZZZ_APP:SERVER:FP:TST123\r\n" +
+            "[2026-12-06 12:00:02.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:SC:TST123:DCT\r\n" +
+            "[2026-12-06 12:00:03.000 RX]\r\n" +
+            "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0\r\n" +
+            "[2026-12-06 12:00:03.000 TX]\r\n" +
+            "#TMZZZZ_APP:FP:TST123 SET 1234\r\n" +
+            "[2026-12-06 12:00:03.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:BC:TST123:1234\r\n" +
+            "[2026-12-06 12:00:03.000 RX]\r\n" +
+            "$CQZZZZ_CTR:@94835:SC:TST456:H180\r\n" +
+            "[2026-12-06 12:00:04.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:HT:TST123:ZZZZ_CTR\r\n" +
+            "[2026-12-06 12:00:04.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:WH:TST123\r\n" +
+            "[2026-12-06 12:00:04.000 TX]\r\n" +
+            "%ZZZZ_APP:24000:5:150:5:30.00000:120.00000:0\r\n" +
+            "[2026-12-06 12:00:05.000 TX]\r\n" +
+            "#PCZZZZ_APP:ZZZZ_CTR:CCP:TA:TST123:7000\r\n" +
+            "[2026-12-06 12:00:05.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:TA:TST123:7000\r\n" +
+            "[2026-12-06 12:00:05.000 RX]\r\n" +
+            "#TMZZZZ_CTR:ZZZZ_APP:Thanks\r\n" +
+            "[2026-12-06 12:00:06.000 TX]\r\n" +
+            "$CQZZZZ_APP:@94835:DR:TST123\r\n";
+
+        [Fact]
+        public void Echoed_sent_records_come_out_at_their_recorded_time_in_order_with_the_received_ones()
+        {
+            var session = LoggedIn(Echoes);
+
+            Assert.Equal(
+                new[]
+                {
+                    "$FPTST123:*A:I:B738:450:ZZAA:1200:1200:FL350:ZZBB:1:30:3:0:ZZCC:a plan:DCT",
+                    "$CQZZZZ_APP:@94835:SC:TST123:DCT",
+                },
+                session.AdvanceTo(S(2.999), out var first));
+            Assert.Empty(first);
+
+            Assert.Equal(
+                new[]
+                {
+                    "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0",
+                    "$CQZZZZ_APP:@94835:BC:TST123:1234",
+                    "$CQZZZZ_CTR:@94835:SC:TST456:H180",
+                },
+                session.AdvanceTo(S(3), out var second));
+            Assert.Empty(second);
+
+            Assert.Empty(session.AdvanceTo(S(4), out var third));
+            Assert.Empty(third);
+
+            Assert.Equal(
+                new[] { "#PCZZZZ_APP:ZZZZ_CTR:CCP:TA:TST123:7000", "#TMZZZZ_CTR:ZZZZ_APP:Thanks" },
+                session.AdvanceTo(S(5), out var fourth));
+            Assert.Equal(new[] { "Cfl TST123 -1 7000" }, Describe(fourth));
+
+            Assert.Empty(session.AdvanceTo(S(6), out var fifth));
+            Assert.Equal(new[] { "Drop TST123" }, Describe(fifth));
+        }
+    }
+}

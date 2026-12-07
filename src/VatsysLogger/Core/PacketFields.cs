@@ -10,6 +10,9 @@ namespace VatsysLogger.Core
     /// </summary>
     internal sealed class PacketFields
     {
+        /// <summary>The address vatSys sends shared controller state to.</summary>
+        public const string AllControllers = "@94835";
+
         private readonly string[] _fields;
 
         public PacketFields(string packet)
@@ -29,5 +32,17 @@ namespace VatsysLogger.Core
         public int Count => _fields.Length;
 
         public string this[int index] => _fields[index];
+
+        /// <summary>Whether the field at <paramref name="index"/> is there and not empty.</summary>
+        public bool Has(int index)
+        {
+            return _fields.Length > index && _fields[index].Length > 0;
+        }
+
+        /// <summary>
+        /// Whether this is <c>$CQ&lt;sender&gt;:@94835:&lt;kind&gt;:&lt;aircraft&gt;</c>, shared
+        /// state about an aircraft to all controllers.
+        /// </summary>
+        public bool IsSharedState => Type == "$CQ" && Has(3) && _fields[1] == AllControllers;
     }
 }

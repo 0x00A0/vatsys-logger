@@ -10,8 +10,9 @@ namespace VatsysLogger.Core
     /// <summary>
     /// One playback of a recording to one client. The caller hands in the packets the client
     /// sends and advances the playback clock; the session gives back, in order, the packets to
-    /// send to the client. Packets carry no line terminator. The clock is playback time since
-    /// the first record, not wall time. Not thread-safe: the caller serialises calls.
+    /// send to the client and the recorded controller's repeated operations. Packets carry no
+    /// line terminator. The clock is playback time since the first record, not wall time.
+    /// Not thread-safe: the caller serialises calls.
     /// </summary>
     internal sealed class PlaybackSession
     {
@@ -78,12 +79,17 @@ namespace VatsysLogger.Core
 
         /// <summary>
         /// Moves playback to <paramref name="elapsed"/> playback time after the first record and
-        /// gives the packets that became due, in recorded order. The packets are the received
-        /// records; sent records are never sent.
+        /// gives the packets that became due, in recorded order, and the repeated operations whose
+        /// sent record became due, in recorded order. The caller sends the packets first, then
+        /// performs the operations. The packets are the received records and, in their place
+        /// among them, the sent records that are echoed (<see cref="SentPacket.IsEchoed"/>);
+        /// other sent records are never sent.
         /// </summary>
-        public IReadOnlyList<string> AdvanceTo(TimeSpan elapsed)
+        public IReadOnlyList<string> AdvanceTo(TimeSpan elapsed, out IReadOnlyList<RepeatedOperation> operations)
         {
             var due = new List<string>();
+            var dueOperations = new List<RepeatedOperation>();
+            operations = dueOperations;
             if (!IsLoggedIn)
             {
                 return due;
@@ -95,6 +101,16 @@ namespace VatsysLogger.Core
                 var packet = _recording[_next].Packet;
                 if (_recording[_next].Direction == PacketDirection.Sent)
                 {
+                    var sent = SentPacket.Read(packet, _recordedController);
+                    if (sent.Operation != null)
+                    {
+                        dueOperations.Add(sent.Operation);
+                    }
+                    else if (sent.IsEchoed)
+                    {
+                        due.Add(packet);
+                    }
+
                     continue;
                 }
 

@@ -34,9 +34,9 @@ namespace VatsysLogger.Tests
             return session;
         }
 
-        /// <summary>Advances the session and gives the packets that became due.</summary>
+        /// <summary>Advances the session and gives only the packets.</summary>
         private protected static IReadOnlyList<string> Advance(PlaybackSession session, TimeSpan elapsed) =>
-            session.AdvanceTo(elapsed);
+            session.AdvanceTo(elapsed, out _);
 
         private protected static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
     }

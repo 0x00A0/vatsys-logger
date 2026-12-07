@@ -267,7 +267,7 @@ namespace VatsysLogger.Transport
                     continue;
                 }
 
-                Send(stream, session.AdvanceTo(RunningPosition()));
+                Send(stream, session.AdvanceTo(RunningPosition(), out _));
                 SetState(session.IsFinished ? PlaybackServerState.Finished : PlaybackServerState.Playing);
             }
         }
