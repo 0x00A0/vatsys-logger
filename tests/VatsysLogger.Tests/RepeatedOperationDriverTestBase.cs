@@ -33,6 +33,9 @@ namespace VatsysLogger.Tests
 
         private protected static RepeatedOperation Cfl(string aircraft, string value) => Sent("$CQZZZZ_APP:@94835:TA:" + aircraft + ":" + value);
 
+        private protected static RepeatedOperation Amend(string aircraft, string route) =>
+            Sent("$AMZZZZ_APP:SERVER:" + aircraft + ":I:B738:420:ZZZZ:2135::9800:ZZZY:0:0::::RMK:" + route);
+
         /// <summary>A driver given each operation in a batch of its own.</summary>
         private protected RepeatedOperationDriver Driver(params RepeatedOperation[] operations)
         {

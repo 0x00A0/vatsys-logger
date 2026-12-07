@@ -215,4 +215,47 @@ namespace VatsysLogger.Core
 
         public override bool IsSupersededBy(RepeatedOperation later) => later is CflOperation || later is DropOperation;
     }
+
+    /// <summary>
+    /// Flight plan amendment: <c>$AM&lt;me&gt;:SERVER:&lt;aircraft&gt;:...:&lt;route&gt;</c>,
+    /// which a direct-to sends too. vatSys ignores a flight plan it receives for an aircraft
+    /// tracked by me, so for those the route and the requested level are set by calls; for any
+    /// other aircraft the packet sent back does it. Done when not tracked by me or when the
+    /// record holds the recorded route, spacing aside, and the recorded requested level.
+    /// Superseded by a later amendment.
+    /// </summary>
+    internal sealed class AmendOperation : RepeatedOperation
+    {
+        private static readonly char[] Spaces = { ' ' };
+        private readonly FdrStep _setRoute;
+        private readonly FdrStep _setLevel;
+
+        /// <param name="requestedLevel">The recorded requested level, or null when the amendment has none.</param>
+        public AmendOperation(string aircraft, string route, int? requestedLevel)
+            : base(aircraft)
+        {
+            Route = route;
+            RequestedLevel = requestedLevel;
+            _setRoute = new FdrStep(0, (fdrs, callsign) => fdrs.SetRoute(callsign, route));
+            _setLevel = new FdrStep(1, (fdrs, callsign) => fdrs.SetRequestedLevel(callsign, requestedLevel.Value));
+        }
+
+        public string Route { get; }
+
+        public int? RequestedLevel { get; }
+
+        public override bool IsGoal(FdrStatus status) => !status.IsTrackedByMe || (HasRoute(status) && HasLevel(status));
+
+        public override FdrStep NextStep(FdrStatus status) => HasRoute(status) ? _setLevel : _setRoute;
+
+        public override bool IsSupersededBy(RepeatedOperation later) => later is AmendOperation;
+
+        private bool HasRoute(FdrStatus status) => Points(status.Route) == Points(Route);
+
+        private bool HasLevel(FdrStatus status) => RequestedLevel == null || status.RequestedLevel == RequestedLevel;
+
+        /// <summary>The route with one space between its points and none around it.</summary>
+        private static string Points(string route) =>
+            string.Join(" ", (route ?? string.Empty).Split(Spaces, StringSplitOptions.RemoveEmptyEntries));
+    }
 }

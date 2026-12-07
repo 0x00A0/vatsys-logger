@@ -29,7 +29,7 @@ namespace VatsysLogger
             var fdr = Find(aircraft);
             return fdr == null
                 ? (FdrStatus?)null
-                : new FdrStatus(StateOf(fdr.State), fdr.IsTrackedByMe, fdr.CFLLower, fdr.CFLUpper, fdr.RFL);
+                : new FdrStatus(StateOf(fdr.State), fdr.IsTrackedByMe, fdr.CFLLower, fdr.CFLUpper, fdr.RFL, fdr.Route);
         }
 
         public void Estimate(string aircraft)
@@ -82,6 +82,20 @@ namespace VatsysLogger
         public void SetClearedLevel(string aircraft, ClearedLevel level)
         {
             Change(aircraft, fdr => FDP2.SetCFL(fdr, level.Lower, level.UpperOn(fdr.RFL), fdr.CFLVisual, sendMessage: false));
+        }
+
+        /// <summary>
+        /// Sets the route as the controller's own route change does. What vatSys sends for it
+        /// goes to the playback server, which ignores it.
+        /// </summary>
+        public void SetRoute(string aircraft, string route)
+        {
+            Change(aircraft, fdr => FDP2.ModifyRoute(fdr, route));
+        }
+
+        public void SetRequestedLevel(string aircraft, int level)
+        {
+            Change(aircraft, fdr => fdr.RFL = level);
         }
 
         /// <summary>

@@ -26,8 +26,9 @@ namespace VatsysLogger.Core
     /// <summary>What the driver reads of a flight data record.</summary>
     internal struct FdrStatus
     {
-        public FdrStatus(FdrState state, bool isTrackedByMe, int clearedLower, int clearedUpper, int requestedLevel)
+        public FdrStatus(FdrState state, bool isTrackedByMe, int clearedLower, int clearedUpper, int requestedLevel, string route = null)
         {
+            Route = route;
             State = state;
             IsTrackedByMe = isTrackedByMe;
             ClearedLower = clearedLower;
@@ -48,6 +49,9 @@ namespace VatsysLogger.Core
 
         /// <summary>The requested level as vatSys stores it.</summary>
         public int RequestedLevel { get; }
+
+        /// <summary>The route as vatSys stores it, or null when it has none.</summary>
+        public string Route { get; }
 
         /// <summary>The flight is active: COORDINATED or beyond.</summary>
         public bool IsActive => State >= FdrState.Coordinated;
@@ -86,6 +90,12 @@ namespace VatsysLogger.Core
 
         /// <summary>Sets the cleared level, the levels exactly as given.</summary>
         void SetClearedLevel(string aircraft, ClearedLevel level);
+
+        /// <summary>Sets the route; vatSys keeps the times of the points the old route shares from its start.</summary>
+        void SetRoute(string aircraft, string route);
+
+        /// <summary>Sets the requested level, the number exactly as given.</summary>
+        void SetRequestedLevel(string aircraft, int level);
     }
 
     /// <summary>
