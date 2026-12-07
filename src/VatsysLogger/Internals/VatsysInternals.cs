@@ -18,14 +18,17 @@ namespace VatsysLogger.Internals
     /// </summary>
     internal static class VatsysInternals
     {
-        /// <summary>The non-public singleton <c>Network.Instance</c>, or null.</summary>
-        private static readonly FieldInfo NetworkInstance = Field(typeof(Network).GetField("Instance", HiddenStatic), typeof(Network));
+        /// <summary>
+        /// The non-public singleton <c>Network.Instance</c>, or null. Looked up here once because
+        /// more than one target uses it.
+        /// </summary>
+        internal static readonly FieldInfo NetworkInstance = Field(typeof(Network).GetField("Instance", HiddenStatic), typeof(Network));
 
         /// <summary>
-        /// The non-public address of vatSys's local server entry, <c>Network.LocalServerURL</c>,
-        /// or null.
+        /// The non-public address of vatSys's local server entry, <c>Network.LocalServerURL</c>, or
+        /// null. Looked up here once because more than one target uses it.
         /// </summary>
-        private static readonly FieldInfo LocalServerAddress = Field(typeof(Network).GetField("LocalServerURL", HiddenStatic), typeof(string));
+        internal static readonly FieldInfo LocalServerAddress = Field(typeof(Network).GetField("LocalServerURL", HiddenStatic), typeof(string));
 
         /// <summary>
         /// Reads the network session of the main (controlling) connection: the non-public
@@ -81,6 +84,13 @@ namespace VatsysLogger.Internals
                         Convert.ToInt32(rating.GetValue(null)));
                 };
             });
+
+        /// <summary>
+        /// Everything playback needs from inside vatSys, as one target: offering the Playback
+        /// server in the connect window, the connect window's login fields, and the login vatSys
+        /// holds and saves. See <see cref="PlaybackAccess"/> for the members.
+        /// </summary>
+        internal static readonly InternalTarget<PlaybackAccess> Playback = Target("Playback", PlaybackAccess.Resolve);
 
         internal static void Report(string message)
         {
