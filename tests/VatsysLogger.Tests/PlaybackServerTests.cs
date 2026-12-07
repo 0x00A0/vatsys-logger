@@ -126,6 +126,70 @@ namespace VatsysLogger.Tests
         }
 
         [Fact]
+        public void Repeated_operations_are_handed_out_once_after_the_packets_before_them_were_sent()
+        {
+            Assert.True(RecordingFormat.TryRead(
+                "[2026-12-06 12:00:00.000 TX]\r\n" +
+                "#AAZZZZ_APP:SERVER:Test Person:1000001:[REDACTED]:5:9\r\n" +
+                "[2026-12-06 12:00:00.010 RX]\r\n" +
+                "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0\r\n" +
+                "[2026-12-06 12:00:00.020 TX]\r\n" +
+                "$CQZZZZ_APP:@94835:IT:TST123\r\n",
+                out var recording));
+
+            using (var server = new PlaybackServer(recording, IPAddress.Loopback, 0))
+            {
+                server.Start();
+                server.BeginPlayback();
+                Assert.Empty(server.TakeOperations());
+                using (var client = Connect(server))
+                {
+                    var stream = client.GetStream();
+                    Write(stream, "#AAZZZZ_APP:SERVER:Test Person:1000001:not-a-real-pass:5:9\r\n");
+                    Assert.Equal("@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0\r\n", Read(stream, 1));
+                    var operations = server.TakeOperations();
+                    WaitFor(() => operations.Count > 0 || (operations = server.TakeOperations()).Count > 0);
+
+                    Assert.Equal("TST123", Assert.IsType<AcceptOrTrackOperation>(Assert.Single(operations)).Aircraft);
+                    Assert.Empty(server.TakeOperations());
+                }
+            }
+        }
+
+        [Fact]
+        public void The_acceptance_of_a_hand_off_is_sent_once_the_hand_off_is_reported_finished()
+        {
+            Assert.True(RecordingFormat.TryRead(
+                "[2026-12-06 12:00:00.000 TX]\r\n" +
+                "#AAZZZZ_APP:SERVER:Test Person:1000001:[REDACTED]:5:9\r\n" +
+                "[2026-12-06 12:00:00.010 TX]\r\n" +
+                "$HOZZZZ_APP:ZZZZ_CTR:TST123\r\n" +
+                "[2026-12-06 12:00:00.020 RX]\r\n" +
+                "$HAZZZZ_CTR:ZZZZ_APP:TST123\r\n" +
+                "[2026-12-06 12:00:00.030 RX]\r\n" +
+                "#TMZZZZ_CTR:ZZZZ_APP:Hello from the test\r\n",
+                out var recording));
+
+            using (var server = new PlaybackServer(recording, IPAddress.Loopback, 0))
+            {
+                server.Start();
+                server.BeginPlayback();
+                using (var client = Connect(server))
+                {
+                    var stream = client.GetStream();
+                    Write(stream, "#AAZZZZ_APP:SERVER:Test Person:1000001:not-a-real-pass:5:9\r\n");
+                    Assert.Equal("#TMZZZZ_CTR:ZZZZ_APP:Hello from the test\r\n", Read(stream, 1));
+                    var operations = server.TakeOperations();
+                    WaitFor(() => operations.Count > 0 || (operations = server.TakeOperations()).Count > 0);
+
+                    server.Finished(operations);
+
+                    Assert.Equal("$HAZZZZ_CTR:ZZZZ_APP:TST123\r\n", Read(stream, 1));
+                }
+            }
+        }
+
+        [Fact]
         public void A_client_that_sends_too_much_without_a_line_end_is_dropped()
         {
             Assert.True(RecordingFormat.TryRead(

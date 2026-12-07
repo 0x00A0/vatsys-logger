@@ -139,6 +139,36 @@ namespace VatsysLogger.Core
         public override FdrStep NextStep(FdrStatus status) => _handOff;
 
         public override bool IsSupersededBy(RepeatedOperation later) => SettlesOwnership(later);
+
+        /// <summary>
+        /// Whether a received packet is the target taking this aircraft from a hand off:
+        /// <c>$HA&lt;to&gt;:&lt;me&gt;:&lt;aircraft&gt;</c> or <c>$CQ&lt;to&gt;:@94835:HT:&lt;aircraft&gt;:&lt;me&gt;</c>.
+        /// vatSys completes a pending hand off on either; before the hand off it ignores them
+        /// for ownership.
+        /// </summary>
+        public bool IsAnsweredBy(PacketFields received)
+        {
+            if (!string.Equals(received.Sender, Controller, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            int aircraft;
+            if (received.Type == "$HA")
+            {
+                aircraft = 2;
+            }
+            else if (received.IsSharedState && received[2] == "HT")
+            {
+                aircraft = 3;
+            }
+            else
+            {
+                return false;
+            }
+
+            return received.Has(aircraft) && string.Equals(received[aircraft], Aircraft, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>

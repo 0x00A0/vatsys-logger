@@ -12,6 +12,14 @@ namespace VatsysLogger.Core
     /// sends and advances the playback clock; the session gives back, in order, the packets to
     /// send to the client and the recorded controller's repeated operations. Packets carry no
     /// line terminator. The clock is playback time since the first record, not wall time.
+    /// <para>
+    /// A hand off is only done in vatSys when the driver gets to it, which can be after the
+    /// target's acceptance was due; vatSys ignores an acceptance of an aircraft it has not handed
+    /// off yet. So the received packets that answer a hand off the session gave out
+    /// (<see cref="HandOffOperation.IsAnsweredBy"/>) are held back until the caller reports that
+    /// hand off finished (<see cref="Finished"/>), done or dropped, and then come first out of the
+    /// next advance, in recorded order.
+    /// </para>
     /// Not thread-safe: the caller serialises calls.
     /// </summary>
     internal sealed class PlaybackSession
@@ -23,6 +31,8 @@ namespace VatsysLogger.Core
         private readonly string _recordedController;
         private readonly string _serverAddress;
         private readonly Dictionary<string, string> _flightPlans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<PendingHandOff> _pendingHandOffs = new List<PendingHandOff>();
+        private readonly List<string> _released = new List<string>();
         private int _next;
 
         /// <param name="serverAddress">The address the client connected to, given in answer to its IP query.</param>
@@ -83,7 +93,7 @@ namespace VatsysLogger.Core
         /// sent record became due, in recorded order. The caller sends the packets first, then
         /// performs the operations. The packets are the received records and, in their place
         /// among them, the sent records that are echoed (<see cref="SentPacket.IsEchoed"/>);
-        /// other sent records are never sent.
+        /// other sent records are never sent. Packets released by <see cref="Finished"/> come first.
         /// </summary>
         public IReadOnlyList<string> AdvanceTo(TimeSpan elapsed, out IReadOnlyList<RepeatedOperation> operations)
         {
@@ -95,6 +105,8 @@ namespace VatsysLogger.Core
                 return due;
             }
 
+            due.AddRange(_released);
+            _released.Clear();
             var position = _recordingStart + elapsed;
             for (; _next < _recording.Count && _recording[_next].Time <= position; _next++)
             {
@@ -105,6 +117,10 @@ namespace VatsysLogger.Core
                     if (sent.Operation != null)
                     {
                         dueOperations.Add(sent.Operation);
+                        if (sent.Operation is HandOffOperation handOff)
+                        {
+                            _pendingHandOffs.Add(new PendingHandOff(handOff));
+                        }
                     }
                     else if (sent.IsEchoed)
                     {
@@ -125,10 +141,34 @@ namespace VatsysLogger.Core
                     _flightPlans[fields.Sender] = packet;
                 }
 
+                var answered = _pendingHandOffs.Find(pending => pending.HandOff.IsAnsweredBy(fields));
+                if (answered != null)
+                {
+                    answered.Held.Add(packet);
+                    continue;
+                }
+
                 due.Add(packet);
             }
 
             return due;
+        }
+
+        /// <summary>
+        /// The caller has finished these operations: done, dropped, superseded or cleared. The
+        /// packets held back for a hand off among them come first out of the next advance.
+        /// </summary>
+        public void Finished(IEnumerable<RepeatedOperation> operations)
+        {
+            foreach (var operation in operations)
+            {
+                var pending = _pendingHandOffs.Find(p => p.HandOff == operation);
+                if (pending != null)
+                {
+                    _pendingHandOffs.Remove(pending);
+                    _released.AddRange(pending.Held);
+                }
+            }
         }
 
         /// <summary>
@@ -172,6 +212,19 @@ namespace VatsysLogger.Core
         private static bool IsWithheld(PacketFields packet)
         {
             return packet.Type == "$DI" || packet.Type == "$ZC";
+        }
+
+        /// <summary>A hand off given out and not reported finished, with the received packets that answer it.</summary>
+        private sealed class PendingHandOff
+        {
+            public PendingHandOff(HandOffOperation handOff)
+            {
+                HandOff = handOff;
+            }
+
+            public HandOffOperation HandOff { get; }
+
+            public List<string> Held { get; } = new List<string>();
         }
     }
 }
