@@ -17,6 +17,20 @@ namespace VatsysLogger.Tests
         }
 
         [Fact]
+        public void A_recording_is_as_long_as_from_its_first_record_to_its_latest()
+        {
+            // The clock was set back while recording: the latest record is not the last one.
+            var recording = new[]
+            {
+                new RecordedPacket(Utc(2026, 12, 6, 12, 0, 0, 0), PacketDirection.Sent, "#AAZZZZ_APP:SERVER:Test Person:1000001:[REDACTED]:5:9"),
+                new RecordedPacket(Utc(2026, 12, 6, 12, 0, 30, 0), PacketDirection.Received, "#TMZZZZ_CTR:ZZZZ_APP:one"),
+                new RecordedPacket(Utc(2026, 12, 6, 12, 0, 10, 0), PacketDirection.Received, "#TMZZZZ_CTR:ZZZZ_APP:two"),
+            };
+
+            Assert.Equal(TimeSpan.FromSeconds(30), RecordingFormat.Length(recording));
+        }
+
+        [Fact]
         public void A_record_is_a_header_line_then_the_packet_line()
         {
             var packet = new RecordedPacket(
