@@ -29,5 +29,11 @@ namespace VatsysLogger.Internals
         {
             return property != null && property.PropertyType == type && property.CanRead && property.CanWrite ? property : null;
         }
+
+        /// <summary>A method with exactly this return type, or null.</summary>
+        public static MethodInfo Method(MethodInfo method, Type returnType)
+        {
+            return method != null && method.ReturnType == returnType ? method : null;
+        }
     }
 }

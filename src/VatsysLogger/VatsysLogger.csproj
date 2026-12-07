@@ -28,6 +28,14 @@
 
   <ItemGroup>
     <PackageReference Include="MinVer" Version="6.0.0" PrivateAssets="all" />
+    <!-- Compiled against, then embedded below: vatSys loads every DLL in the plugin folder as a plugin. -->
+    <PackageReference Include="Lib.Harmony" Version="2.4.3" PrivateAssets="all" ExcludeAssets="runtime" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(PkgLib_Harmony)\lib\net472\0Harmony.dll" LogicalName="0Harmony.dll" Visible="false" />
+    <!-- Goes into the plugin folder, so a release zip carries it. -->
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- MinVer sets AssemblyVersion to Major.0.0.0 only; the menu shows the full number. -->

@@ -54,6 +54,9 @@ namespace VatsysLogger
         private readonly Stopwatch _driverWall = Stopwatch.StartNew();
         private readonly RepeatedOperationDriver _driver;
 
+        /// <summary>Null when this vatSys cannot be patched; playback then runs at 1x only.</summary>
+        private readonly PlaybackSpeedPatch _speedPatch;
+
         private PlaybackServer _server;
         private Action _restoreEntry;
         private ConnectWindowLock _connectWindowLock;
@@ -110,6 +113,7 @@ namespace VatsysLogger
             _bar.PositionClicked += position => Guard(() => JumpTo(position));
 
             _driver = new RepeatedOperationDriver(new VatsysFdrControl(IsOnPlayback));
+            VatsysInternals.PlaybackSpeed.TryGet(out _speedPatch);
 
             // The clock runs on the server thread; the window reads its position a few times a second.
             // The same tick finds a connect window that vatSys creates after a recording was selected,
@@ -311,7 +315,9 @@ namespace VatsysLogger
 
             // One take is one batch: what became due together since the last tick.
             _driver.Add(_server.TakeOperations());
-            if (IsOnPlayback())
+            var onPlayback = IsOnPlayback();
+            _speedPatch?.SetSpeed(onPlayback ? _server.Speed : 1);
+            if (onPlayback)
             {
                 _driver.Tick(_driverWall.Elapsed);
             }
@@ -383,7 +389,7 @@ namespace VatsysLogger
             var speed = usable ? _server.Speed : 1;
             for (var i = 0; i < Speeds.Length; i++)
             {
-                _speeds[i].Enabled = usable && state != PlaybackServerState.Finished;
+                _speeds[i].Enabled = usable && state != PlaybackServerState.Finished && (Speeds[i] == 1 || _speedPatch != null);
                 _speeds[i].Selected = Speeds[i] == speed;
             }
         }
@@ -429,6 +435,7 @@ namespace VatsysLogger
             _connectWindowLock?.Dispose();
             _connectWindowLock = null;
             _driver.Clear();
+            _speedPatch?.SetSpeed(1);
             _server?.Dispose();
             _server = null;
             _offering = false;

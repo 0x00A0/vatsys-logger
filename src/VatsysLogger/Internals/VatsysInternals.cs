@@ -92,6 +92,16 @@ namespace VatsysLogger.Internals
         /// </summary>
         internal static readonly InternalTarget<PlaybackAccess> Playback = Target("Playback", PlaybackAccess.Resolve);
 
+        /// <summary>
+        /// Correct ground speed, vertical speed and history dots while playback runs faster than
+        /// 1x: a patch on the non-public static <c>RDP.CalculateGroundSpeed</c> and
+        /// <c>RDP.ProcessTrack</c> and on <c>RDP.RadarTrack.AddPositionHistory</c>, see
+        /// <see cref="PlaybackSpeedPatch"/>. The public API only lets a plugin change a track
+        /// after vatSys has drawn it and checked its alerts with speeds that are too high.
+        /// When this is missing the controller can play at 1x only and is told once.
+        /// </summary>
+        internal static readonly InternalTarget<PlaybackSpeedPatch> PlaybackSpeed = Target("Playback faster than 1x", PlaybackSpeedPatch.Apply);
+
         internal static void Report(string message)
         {
             try
