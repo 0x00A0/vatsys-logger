@@ -138,7 +138,8 @@ namespace VatsysLogger.Core
                             _pendingHandOffs.Add(new PendingHandOff(handOff));
                         }
                     }
-                    else if (sent.IsEchoed)
+
+                    if (sent.IsEchoed)
                     {
                         due.Add(packet);
                     }

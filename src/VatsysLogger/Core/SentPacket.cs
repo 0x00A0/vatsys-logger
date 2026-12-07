@@ -2,17 +2,19 @@
 // This file is part of vatSys Logger, licensed under the GNU GPL v3 or later,
 // with the additional permission in LICENSE-EXCEPTION.
 
+using System.Globalization;
+
 namespace VatsysLogger.Core
 {
     /// <summary>
     /// What playback does with one packet the recorded controller sent: repeat it as an
-    /// operation, echo it back to vatSys, or neither. The packets are the ones vatSys itself
+    /// operation, echo it back to vatSys, both for a route amendment, or neither. The packets are the ones vatSys itself
     /// sends. Echoed are the shared-state changes that are no operation, each checked against
     /// how vatSys handles it from its own callsign:
     /// <list type="bullet">
     /// <item><c>$CQ&lt;me&gt;:@94835:</c> <c>SC</c>, <c>BC</c>, <c>GD</c> or <c>FA</c>: label data, SSR code, global data, requested level.</item>
     /// <item><c>$CQ&lt;me&gt;:@94835:EST:</c> with a type that activates nothing: pilot estimate, finish, cancel.</item>
-    /// <item><c>$AM&lt;me&gt;:SERVER:&lt;aircraft&gt;:...</c>: flight plan amendment.</item>
+    /// <item><c>$AM&lt;me&gt;:SERVER:&lt;aircraft&gt;:...</c>: flight plan amendment, which vatSys takes for an aircraft not tracked by me.</item>
     /// <item><c>#PC&lt;me&gt;:&lt;to&gt;:CCP:</c> <c>SC</c>, <c>BC</c>, <c>GD</c> or <c>TA</c>: the same shared state sent to one controller.</item>
     /// </list>
     /// Not echoed: <c>HT</c> and <c>#PC ... IH</c>, because from vatSys's own callsign they make
@@ -54,7 +56,7 @@ namespace VatsysLogger.Core
                 case "$HA":
                     return fields.Has(2) ? Repeat(new AcceptOrTrackOperation(fields[2])) : Neither;
                 case "$AM":
-                    return fields.Has(2) && fields[1] == "SERVER" ? Echoed : Neither;
+                    return fields.Has(2) && fields[1] == "SERVER" ? FromAmendment(fields) : Neither;
                 case "$CQ":
                     return fields.IsSharedState ? FromSharedState(fields) : Neither;
                 case "#PC":
@@ -90,6 +92,23 @@ namespace VatsysLogger.Core
                 default:
                     return IsLabelState(fields[2]) ? Echoed : Neither;
             }
+        }
+
+        /// <summary>
+        /// The amendment is echoed; with a route, the last of the eighteen fields vatSys sends,
+        /// it is an operation too.
+        /// </summary>
+        private static SentPacket FromAmendment(PacketFields fields)
+        {
+            const int requestedLevel = 9;
+            const int route = 17;
+            if (fields.Count != route + 1 || !fields.Has(route))
+            {
+                return Echoed;
+            }
+
+            var level = int.TryParse(fields[requestedLevel], NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : (int?)null;
+            return new SentPacket(new AmendOperation(fields[2], fields[route], level), true);
         }
 
         /// <summary>Label data, SSR code and global data, which vatSys sets from any sender.</summary>

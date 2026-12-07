@@ -58,6 +58,18 @@ namespace VatsysLogger.Tests
             Assert.Equal(7000, level.Upper);
         }
 
+        [Fact]
+        public void A_flight_plan_amendment_with_a_route_is_echoed_and_sets_the_route_and_requested_level()
+        {
+            var sent = SentPacket.Read("$AMZZZZ_APP:SERVER:TST123:I:B738:420:ZZZZ:2135::9800:ZZZY:0:0::::RMK:3000N12000E ABCDE", Me);
+
+            Assert.True(sent.IsEchoed);
+            var amendment = Assert.IsType<AmendOperation>(sent.Operation);
+            Assert.Equal("TST123", amendment.Aircraft);
+            Assert.Equal("3000N12000E ABCDE", amendment.Route);
+            Assert.Equal(9800, amendment.RequestedLevel);
+        }
+
         [Theory]
         // Shared state to all controllers.
         [InlineData("$CQZZZZ_APP:@94835:BC:TST123:2604")]
@@ -71,8 +83,9 @@ namespace VatsysLogger.Tests
         [InlineData("$CQZZZZ_APP:@94835:EST:TST123:::3:")]
         [InlineData("$CQZZZZ_APP:@94835:EST:TST123:ABCDE:3:0:")]
         [InlineData("$CQZZZZ_APP:@94835:EST:TST123:ABCDE:3:2:")]
-        // Flight plan amendment.
+        // Flight plan amendment without a route, or with more fields than vatSys sends.
         [InlineData("$AMZZZZ_APP:SERVER:TST123:I:B738:420:ZZZZ:2135::9800:ZZZY:0:0::::RMK:")]
+        [InlineData("$AMZZZZ_APP:SERVER:TST123:I:B738:420:ZZZZ:2135::9800:ZZZY:0:0::::RMK:DCT:ABCDE")]
         // Shared state sent to one controller.
         [InlineData("#PCZZZZ_APP:ZZZZ_CTR:CCP:SC:TST123:DCT")]
         [InlineData("#PCZZZZ_APP:ZZZZ_CTR:CCP:BC:TST123:2604")]

@@ -40,6 +40,7 @@ namespace VatsysLogger.Tests
                     HandOffOperation handOff => "HandOff " + operation.Aircraft + " " + handOff.Controller,
                     DropOperation _ => "Drop " + operation.Aircraft,
                     CflOperation cfl => "Cfl " + operation.Aircraft + " " + cfl.Level.Lower + " " + cfl.Level.Upper,
+                    AmendOperation amendment => "AmendRoute " + operation.Aircraft + " " + amendment.Route,
                     _ => throw new ArgumentException("Unknown operation"),
                 });
             }
@@ -91,6 +92,16 @@ namespace VatsysLogger.Tests
                     "$CQZZZZ_APP:@94835:EST:TST123:ABCDE:3:1:2026-12-08T09:30:00Z",
                 },
                 Advance(session, S(2)));
+        }
+
+        [Fact]
+        public void A_flight_plan_amendment_with_a_route_is_sent_back_and_comes_out_as_an_operation()
+        {
+            const string amendment = "$AMZZZZ_APP:SERVER:TST123:I:B738:450:ZZAA:1200::35000:ZZBB:1:30:::ZZCC:a plan:3000N12000E ABCDE";
+            var session = LoggedIn(LoginRecord + "[2026-12-06 12:00:01.000 TX]\r\n" + amendment + "\r\n");
+
+            Assert.Equal(new[] { amendment }, session.AdvanceTo(S(1), out var operations));
+            Assert.Equal(new[] { "AmendRoute TST123 3000N12000E ABCDE" }, Describe(operations));
         }
 
         [Fact]

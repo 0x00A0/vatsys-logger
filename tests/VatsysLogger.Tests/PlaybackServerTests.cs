@@ -182,7 +182,11 @@ namespace VatsysLogger.Tests
                 {
                     var stream = client.GetStream();
                     Write(stream, "#AAZZZZ_APP:SERVER:Test Person:1000001:not-a-real-pass:5:9\r\n");
-                    Assert.Equal("$CQSERVER:ZZZZ_APP:CAPS\r\n#TMZZZZ_CTR:ZZZZ_APP:Hello from the test\r\n", Read(stream, 2));
+                    // The query follows the hand off and the message comes 20 ms after it, so either may arrive first.
+                    var first = Read(stream, 2);
+                    Assert.Contains("$CQSERVER:ZZZZ_APP:CAPS\r\n", first);
+                    Assert.Contains("#TMZZZZ_CTR:ZZZZ_APP:Hello from the test\r\n", first);
+                    Assert.DoesNotContain("$HA", first);
                     Write(stream, "$CRZZZZ_APP:SERVER:CAPS:VERSION=1\r\n");
                     var operations = server.TakeOperations();
                     WaitFor(() => operations.Count > 0 || (operations = server.TakeOperations()).Count > 0);

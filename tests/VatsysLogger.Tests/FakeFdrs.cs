@@ -52,6 +52,16 @@ namespace VatsysLogger.Tests
             Get(aircraft).Requested = level;
         }
 
+        public void SetRoute(string aircraft, string route)
+        {
+            Called(aircraft, "SetRoute " + route).Route = route;
+        }
+
+        public void SetRequestedLevel(string aircraft, int level)
+        {
+            Called(aircraft, "SetRequestedLevel " + level).Requested = level;
+        }
+
         public FdrStatus? Read(string aircraft)
         {
             Reads.Add(aircraft);
@@ -62,7 +72,7 @@ namespace VatsysLogger.Tests
             }
 
             return _fdrs.TryGetValue(aircraft, out var fdr)
-                ? new FdrStatus(fdr.State, fdr.Mine, fdr.Lower, fdr.Upper, fdr.Requested)
+                ? new FdrStatus(fdr.State, fdr.Mine, fdr.Lower, fdr.Upper, fdr.Requested, fdr.Route)
                 : (FdrStatus?)null;
         }
 
@@ -158,6 +168,8 @@ namespace VatsysLogger.Tests
             public int Upper { get; set; } = -1;
 
             public int Requested { get; set; } = -1;
+
+            public string Route { get; set; }
 
             public Fdr Copy() => (Fdr)MemberwiseClone();
         }

@@ -43,7 +43,7 @@ Use it to review a session after an event, to look again at a situation you want
 | **Playback inside vatSys** | A recording is shown by vatSys itself, so tracks, labels, strips and windows look the way you set them up. |
 | **One press to start** | Pick a recording and press play. vatSys connects to the playback server on your own machine by itself. |
 | **Player controls** | Play, pause, jump one minute forward, and speeds of 1x, 2x, 4x, 8x and 16x. A bar shows where you are in the recording, and a click on it jumps ahead to that point. |
-| **Your part is shown too** | What the recorded controller did is done again during playback: activation, acceptance, hand-off, drop and cleared level. |
+| **Your part is shown too** | What the recorded controller did is done again during playback: activation, acceptance, hand-off, drop, cleared level, and a changed route or requested level. |
 | **Text messages too** | Messages the recorded controller sent, and text received on the frequencies, show in vatSys's message windows. |
 | **Credentials stay out** | Your password or token is replaced before a login packet is stored. Your saved login is put back when playback ends. |
 | **Fails quietly** | If a vatSys version lacks something the plugin needs, that feature turns off, you are told once and vatSys keeps working. |
@@ -113,7 +113,7 @@ Think about the other people in a recording before you share one.
 
 - **vatSys Logger recordings only.** Files written by other clients cannot be played back.
 - **Forward only.** You can pause and jump ahead. You cannot go back. To see an earlier part, select the recording again.
-- **Not every action is repeated yet.** Activation, acceptance, hand-off, drop and cleared level are performed again. Other things the recorded controller did may not show.
+- **Not every action is repeated yet.** Activation, acceptance, hand-off, drop, cleared level, and a changed route or requested level are performed again. Other things the recorded controller did may not show.
 - **Some details may differ.** Anything vatSys decides for itself during playback, such as alerts or automatic coordination, can differ from the original session.
 - **Estimated times follow your clock.** The times vatSys works out from estimates, on labels and strips, follow your computer's clock and not the recording's. A text message shows the time it was played.
 - **One connection at a time.** Playback does not start while vatSys is connected to the network.
