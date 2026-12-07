@@ -62,6 +62,22 @@ namespace VatsysLogger.Core
         }
 
         /// <summary>
+        /// The callsign in the first login (<c>#AA</c>) the client sent, or null when it sent none.
+        /// </summary>
+        public static string RecordedControllerCallsign(IEnumerable<RecordedPacket> packets)
+        {
+            foreach (var packet in packets)
+            {
+                if (Login.IsOwnLogin(packet.Direction, packet.Packet))
+                {
+                    return Login.Callsign(packet.Packet);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// The file name for a recording: <c>yyyyMMdd_HHmm_&lt;callsign&gt;.txt</c> from the UTC time of
         /// its first record, with <c>_2</c>, <c>_3</c> and so on added when the name is taken.
         /// </summary>
