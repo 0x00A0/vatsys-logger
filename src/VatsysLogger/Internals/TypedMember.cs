@@ -15,11 +15,19 @@ namespace VatsysLogger.Internals
     {
         public const BindingFlags HiddenStatic = BindingFlags.NonPublic | BindingFlags.Static;
         public const BindingFlags HiddenInstance = BindingFlags.NonPublic | BindingFlags.Instance;
+        public const BindingFlags PublicStatic = BindingFlags.Public | BindingFlags.Static;
+        public const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
 
         /// <summary>A writable field of exactly this type, or null.</summary>
         public static FieldInfo Field(FieldInfo field, Type type)
         {
             return field != null && field.FieldType == type && !field.IsInitOnly ? field : null;
+        }
+
+        /// <summary>A readable and writable property of exactly this type, or null.</summary>
+        public static PropertyInfo Property(PropertyInfo property, Type type)
+        {
+            return property != null && property.PropertyType == type && property.CanRead && property.CanWrite ? property : null;
         }
     }
 }
