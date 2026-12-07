@@ -59,6 +59,8 @@ Requirements: Windows and vatSys.
    Documents\vatSys Files\Profiles\<Profile>\Plugins\VatsysLogger\VatsysLogger.dll
    ```
 
+   The zip also holds `THIRD-PARTY-NOTICES.txt`, the license of a library the plugin includes.
+
 4. If Windows blocked the file, open its Properties and tick **Unblock**.
 5. Start vatSys with that profile. A **Logger** menu appears in the menu bar.
 
@@ -91,7 +93,7 @@ While a recording is selected, the connect window shows a **Playback** server wi
 |---|---|
 | Play / pause | Starts, pauses and resumes playback. |
 | Forward | Jumps one minute ahead. |
-| Speed | 1x, 2x, 4x, 8x or 16x. |
+| Speed | 1x, 2x, 4x, 8x or 16x. Ground speeds and history dots stay as they were recorded. |
 | Position bar | Shows the start time, the end time and the current time in UTC. Click a later point to jump there. |
 
 Close the playback window to end playback. The connect window and your saved login go back to what they were.
@@ -148,5 +150,7 @@ Please do not attach a real recording to a public issue.
 ## License
 
 vatSys Logger is free software under the [GNU General Public License, version 3 or later](LICENSE), with the additional permission in [LICENSE-EXCEPTION](LICENSE-EXCEPTION) for linking with vatSys.
+
+The plugin DLL includes [Harmony](https://github.com/pardeike/Harmony), which is under the MIT License. Its notice is in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 vatSys Logger is not affiliated with vatSys or VATSIM.

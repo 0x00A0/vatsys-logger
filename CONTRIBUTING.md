@@ -172,8 +172,15 @@ An unhandled exception inside vatSys ends the process. A crash while a controlle
 
 1. The public vatSys plugin API.
 2. Reflection on non-public vatSys members.
+3. A patch on a vatSys method, made with Harmony.
 
-The plugin does not patch vatSys methods. Harmony and other code-rewriting techniques are not used. A change that needs one starts with an issue and the repository owner's agreement.
+A patch is the last resort. It is used only where vatSys gives a plugin no point to act before vatSys uses a value or raises something. A new patch starts with an issue and the repository owner's agreement.
+
+A patch is a target like any other and follows the rules below. In addition, a patch:
+
+- changes the arguments or the result of a vatSys method, adds to what it did, or skips the call. It never rewrites the body;
+- does nothing unless vatSys is on a playback connection;
+- catches every exception in the code it adds.
 
 **All reflection lives in one folder**, `Internals/`. No file outside it names a non-public vatSys member. Each thing the plugin needs from inside vatSys is one target, declared in `Internals/VatsysInternals.cs`. The other files in the folder hold the lookups and the operations behind a target.
 
@@ -245,6 +252,7 @@ Personal IDE settings and the configuration and memory files of AI tools are not
 Dependencies:
 
 - A new third-party dependency needs a pull request that explains why it is needed, what its license is and whether it is maintained. Do not add a dependency for something a few dozen lines of code can do.
+- The license of a dependency that is distributed with the plugin is added to `THIRD-PARTY-NOTICES.txt`.
 - Dependency versions are pinned. No floating versions. Upgrading a dependency is its own pull request.
 - vatSys assemblies are referenced at compile time only, through the `VatSysDir` build property. They are not distributed with the plugin and not committed to the repository.
 
@@ -298,7 +306,7 @@ Releases are made by the repository owner:
 2. Tag `main` and push the tag, for example `git tag v0.2.0` then `git push origin v0.2.0`.
 3. Check the generated release notes and add migration steps for incompatible changes.
 
-A release is a zip of the plugin folder that unpacks into a profile's `Plugins` folder.
+A release is a zip of the plugin folder that unpacks into a profile's `Plugins` folder. It holds `VatsysLogger.dll` and `THIRD-PARTY-NOTICES.txt`.
 
 If a released version has a problem, release a new patch version. Do not delete or move an existing tag.
 
