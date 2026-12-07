@@ -19,6 +19,7 @@ namespace VatsysLogger
         public const int Margin = 12;
         public const int RowHeight = 22;
         public const int ButtonHeight = 28;
+        public const int BarHeight = 16;
 
         /// <summary>Makes a window a fixed-size dialog that opens in the middle of the screen.</summary>
         public static void FixedDialog(BaseForm window, string title, string name, int clientWidth, int clientHeight)
@@ -97,9 +98,43 @@ namespace VatsysLogger
             return label;
         }
 
+        /// <summary>One line of left-aligned text placed beside a row of buttons, centred on them.</summary>
+        public static TextLabel ButtonCaption(Control parent, int x, int y, int width, string text)
+        {
+            var label = Text(parent, x, y, width, ButtonHeight, text);
+            label.TextAlign = ContentAlignment.MiddleLeft;
+            return label;
+        }
+
         public static GenericButton Button(Control parent, int x, int y, int width, string text)
         {
             return Add(parent, new GenericButton(), x, y, width, text);
+        }
+
+        /// <summary>A button that shows whether it is the selected one of a group.</summary>
+        public static ChoiceButton Choice(Control parent, int x, int y, int width, string text)
+        {
+            return Add(parent, new ChoiceButton(), x, y, width, text);
+        }
+
+        /// <summary>A button that shows a media-player icon.</summary>
+        public static IconButton Icon(Control parent, int x, int y, int width, PlayerIcon icon)
+        {
+            var button = Add(parent, new IconButton(), x, y, width, string.Empty);
+            button.Icon = icon;
+            return button;
+        }
+
+        /// <summary>A bar showing the playback position, centred on a row.</summary>
+        public static PositionBar PositionBar(Control parent, int x, int y, int width)
+        {
+            var bar = new PositionBar
+            {
+                Location = new Point(x, y + ((RowHeight - BarHeight) / 2)),
+                Size = new Size(width, BarHeight),
+            };
+            parent.Controls.Add(bar);
+            return bar;
         }
 
         private static Form MainWindow()

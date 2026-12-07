@@ -19,13 +19,14 @@ namespace VatsysLogger
 
         private readonly SettingsFile _settingsFile = new SettingsFile();
         private readonly ConnectionRecorder _recorder;
+        private PlaybackWindow _playbackWindow;
         private SavedRecordingWindow _savedRecordingWindow;
 
         public string Name => PluginInfo.DisplayName;
 
         public LoggerPlugin()
         {
-            _recorder = new ConnectionRecorder(OnRecordingSaved);
+            _recorder = new ConnectionRecorder(OnRecordingSaved, () => _playbackWindow?.IsOffering == true);
 
             _recorder.Enabled = _settingsFile.Load().RecordConnections;
 
@@ -46,6 +47,9 @@ namespace VatsysLogger
             {
                 VatsysInternals.Report("Recording could not start: " + ex.Message);
             }
+
+            // Looked up now so a missing target is reported at start, not at first use.
+            VatsysInternals.Playback.TryGet(out _);
         }
 
         public void OnFDRUpdate(FDP2.FDR updated)
@@ -64,6 +68,10 @@ namespace VatsysLogger
             var record = new ToolStripMenuItem("Record connections") { CheckOnClick = true, Checked = _recorder.Enabled };
             record.CheckedChanged += OnRecordConnectionsChanged;
             AddMenuItem(record);
+
+            var playback = new ToolStripMenuItem("Playback");
+            playback.Click += OnPlaybackClicked;
+            AddMenuItem(playback);
         }
 
         private static void AddMenuItem(ToolStripMenuItem item)
@@ -121,6 +129,23 @@ namespace VatsysLogger
             catch (Exception ex)
             {
                 VatsysInternals.Report("The recording was saved to " + path + " but its window could not open: " + ex.Message);
+            }
+        }
+
+        private void OnPlaybackClicked(object sender, EventArgs e)
+        {
+            try
+            {
+                if (_playbackWindow == null || _playbackWindow.IsDisposed)
+                {
+                    _playbackWindow = new PlaybackWindow();
+                }
+
+                WindowLayout.ShowOrBringForward(_playbackWindow);
+            }
+            catch (Exception ex)
+            {
+                VatsysInternals.Report("Playback could not open: " + ex.Message);
             }
         }
     }

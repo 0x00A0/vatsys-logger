@@ -24,6 +24,7 @@ namespace VatsysLogger
     {
         private readonly object _gate = new object();
         private readonly Action<string> _saved;
+        private readonly Func<bool> _playbackOffered;
         private FSDSession _session;
         private LiveRecording _recording;
         private RecordingFileWriter _writer;
@@ -34,9 +35,11 @@ namespace VatsysLogger
         /// Called on a background thread with the full path of each recording once its file is
         /// closed. Not called for a connection that wrote no record.
         /// </param>
-        public ConnectionRecorder(Action<string> saved)
+        /// <param name="playbackOffered">Whether Playback is offered now; read on the network thread.</param>
+        public ConnectionRecorder(Action<string> saved, Func<bool> playbackOffered)
         {
             _saved = saved;
+            _playbackOffered = playbackOffered;
         }
 
         /// <summary>
@@ -81,7 +84,8 @@ namespace VatsysLogger
 
                     Stop();
 
-                    if (!_enabled)
+                    // vatSys has set its server for this connection by now. A playback is never recorded.
+                    if (!_enabled || PlaybackServerEndpoint.IsPlaybackConnection(Network.ServerIP, _playbackOffered()))
                     {
                         return;
                     }
