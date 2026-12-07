@@ -17,10 +17,18 @@ namespace VatsysLogger
     {
         private const string MenuName = "Logger";
 
+        private readonly SettingsFile _settingsFile = new SettingsFile();
+        private readonly ConnectionRecorder _recorder;
+        private SavedRecordingWindow _savedRecordingWindow;
+
         public string Name => PluginInfo.DisplayName;
 
         public LoggerPlugin()
         {
+            _recorder = new ConnectionRecorder(OnRecordingSaved);
+
+            _recorder.Enabled = _settingsFile.Load().RecordConnections;
+
             try
             {
                 AddMenu();
@@ -28,6 +36,15 @@ namespace VatsysLogger
             catch (Exception ex)
             {
                 VatsysInternals.Report("Could not start: " + ex.Message);
+            }
+
+            try
+            {
+                _recorder.Start();
+            }
+            catch (Exception ex)
+            {
+                VatsysInternals.Report("Recording could not start: " + ex.Message);
             }
         }
 
@@ -43,6 +60,10 @@ namespace VatsysLogger
         {
             var version = typeof(LoggerPlugin).Assembly.GetName().Version.ToString(3);
             AddMenuItem(new ToolStripMenuItem(PluginInfo.DisplayName + " " + version) { Enabled = false });
+
+            var record = new ToolStripMenuItem("Record connections") { CheckOnClick = true, Checked = _recorder.Enabled };
+            record.CheckedChanged += OnRecordConnectionsChanged;
+            AddMenuItem(record);
         }
 
         private static void AddMenuItem(ToolStripMenuItem item)
@@ -54,6 +75,53 @@ namespace VatsysLogger
             {
                 CustomCategoryName = MenuName,
             });
+        }
+
+        /// <summary>Runs on the GUI thread. The change applies from the next connect.</summary>
+        private void OnRecordConnectionsChanged(object sender, EventArgs e)
+        {
+            try
+            {
+                var on = ((ToolStripMenuItem)sender).Checked;
+                _recorder.Enabled = on;
+                _settingsFile.Save(new PluginSettings { RecordConnections = on });
+            }
+            catch (Exception ex)
+            {
+                VatsysInternals.Report("The recording setting could not change: " + ex.Message);
+            }
+        }
+
+        /// <summary>Runs on the recording writer thread once the file is closed.</summary>
+        private void OnRecordingSaved(string path)
+        {
+            try
+            {
+                MMI.InvokeOnGUI(() => ShowSavedRecording(path));
+            }
+            catch (Exception)
+            {
+                // vatSys is closing; there is no window to show.
+            }
+        }
+
+        /// <summary>Runs on the GUI thread. One window, showing the latest recording.</summary>
+        private void ShowSavedRecording(string path)
+        {
+            try
+            {
+                if (_savedRecordingWindow == null || _savedRecordingWindow.IsDisposed)
+                {
+                    _savedRecordingWindow = new SavedRecordingWindow();
+                }
+
+                _savedRecordingWindow.ShowRecording(path);
+                WindowLayout.ShowOrBringForward(_savedRecordingWindow);
+            }
+            catch (Exception ex)
+            {
+                VatsysInternals.Report("The recording was saved to " + path + " but its window could not open: " + ex.Message);
+            }
         }
     }
 }

@@ -1,0 +1,192 @@
+// Copyright (C) 2026 Xinrui WAN
+// This file is part of vatSys Logger, licensed under the GNU GPL v3 or later,
+// with the additional permission in LICENSE-EXCEPTION.
+
+using System;
+using System.Threading;
+using RossCarlson.Vatsim.Network;
+using vatsys;
+using VatsysLogger.Core;
+using VatsysLogger.Internals;
+
+namespace VatsysLogger
+{
+    /// <summary>
+    /// Records every connection of the main network session, one recording per connection.
+    /// </summary>
+    /// <remarks>
+    /// vatSys raises <see cref="Network.Connected"/> on the network thread from inside the
+    /// session's own connected callback, before the session starts reading from the socket.
+    /// On a server that is not vatSys's local server, the login (<c>#AA</c>) is only sent in
+    /// answer to the server's first packet, so subscribing here is in place before it.
+    /// </remarks>
+    internal sealed class ConnectionRecorder
+    {
+        private readonly object _gate = new object();
+        private readonly Action<string> _saved;
+        private FSDSession _session;
+        private LiveRecording _recording;
+        private RecordingFileWriter _writer;
+        private int _reported;
+        private volatile bool _enabled = true;
+
+        /// <param name="saved">
+        /// Called on a background thread with the full path of each recording once its file is
+        /// closed. Not called for a connection that wrote no record.
+        /// </param>
+        public ConnectionRecorder(Action<string> saved)
+        {
+            _saved = saved;
+        }
+
+        /// <summary>
+        /// Whether new connections are recorded. It is read only at connect: turning recording
+        /// off during a connection lets the current recording finish, and the change takes
+        /// effect at the next connect.
+        /// </summary>
+        public bool Enabled
+        {
+            get => _enabled;
+            set => _enabled = value;
+        }
+
+        public void Start()
+        {
+            // Look the session up now so a missing target is reported at start, not at connect.
+            VatsysInternals.MainSession.TryGet(out _);
+            Network.Connected += OnConnected;
+        }
+
+        private void OnConnected(object sender, EventArgs e)
+        {
+            try
+            {
+                if (!VatsysInternals.MainSession.TryGet(out var mainSession))
+                {
+                    return;
+                }
+
+                var session = mainSession();
+                if (session == null)
+                {
+                    return;
+                }
+
+                lock (_gate)
+                {
+                    if (ReferenceEquals(session, _session))
+                    {
+                        return;
+                    }
+
+                    Stop();
+
+                    if (!_enabled)
+                    {
+                        return;
+                    }
+
+                    _session = session;
+                    _recording = new LiveRecording();
+                    _writer = new RecordingFileWriter(ReportOnce, _saved);
+                    session.RawDataSent += OnSent;
+                    session.RawDataReceived += OnReceived;
+                    session.NetworkDisconnected += OnDisconnected;
+
+                    // On its local server entry vatSys has already sent the login by now.
+                    if (VatsysInternals.LocalServerLogin.TryGet(out var localServerLogin))
+                    {
+                        var login = localServerLogin();
+                        if (login != null)
+                        {
+                            _writer.Enqueue(_recording.AddMissedLogin(
+                                DateTime.UtcNow, login.Item1, login.Item2, login.Item3, login.Item4));
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ReportOnce("Recording could not start: " + ex.Message);
+            }
+        }
+
+        /// <summary>Tells the controller about a recording failure, once per vatSys run.</summary>
+        private void ReportOnce(string message)
+        {
+            if (Interlocked.Exchange(ref _reported, 1) == 0)
+            {
+                VatsysInternals.Report(message);
+            }
+        }
+
+        private void OnSent(object sender, RawDataEventArgs e)
+        {
+            Take(sender, PacketDirection.Sent, e);
+        }
+
+        private void OnReceived(object sender, RawDataEventArgs e)
+        {
+            Take(sender, PacketDirection.Received, e);
+        }
+
+        /// <summary>Runs on the network thread: timestamp, redact and queue, nothing more.</summary>
+        private void Take(object sender, PacketDirection direction, RawDataEventArgs e)
+        {
+            try
+            {
+                lock (_gate)
+                {
+                    if (!ReferenceEquals(sender, _session) || e?.Data == null)
+                    {
+                        return;
+                    }
+
+                    foreach (var record in _recording.Add(DateTime.UtcNow, direction, e.Data))
+                    {
+                        _writer.Enqueue(record);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Nothing may travel back into vatSys.
+            }
+        }
+
+        private void OnDisconnected(object sender, NetworkEventArgs e)
+        {
+            try
+            {
+                lock (_gate)
+                {
+                    if (ReferenceEquals(sender, _session))
+                    {
+                        Stop();
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Nothing may travel back into vatSys.
+            }
+        }
+
+        /// <summary>Ends the current recording, if any. Called with the gate held.</summary>
+        private void Stop()
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            _session.RawDataSent -= OnSent;
+            _session.RawDataReceived -= OnReceived;
+            _session.NetworkDisconnected -= OnDisconnected;
+            _writer.Complete();
+            _session = null;
+            _recording = null;
+            _writer = null;
+        }
+    }
+}
