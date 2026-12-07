@@ -121,7 +121,7 @@ Each commit does one thing, compiles on its own and passes the tests on its own.
 
 ## 6. Pull requests and review
 
-The pull request title becomes the commit message after merging, so write it in the format above. Fill in the [template](.github/pull_request_template.md). The body has two parts: what changed and why, and how it was verified.
+The pull request title becomes the commit message after merging, so write it in the format above. Fill in the [template](.github/pull_request_template.md). The body says what changed and why, and how it was tested. Add screenshots for a window change, and notes for the reviewer where they help.
 
 Before opening a pull request, check for yourself:
 
@@ -162,6 +162,7 @@ The code has four layers, one folder each under `src/VatsysLogger/`. Dependencie
 - Modules do not reach into each other's internal state. Shared things go behind an explicit interface.
 - The entry class only wires things together. Decisions are not written in the entry class.
 - One piece of knowledge is written once. If two places need the same lookup, rule or parsing step, they share one implementation.
+- No source or test file is longer than 500 lines. A file that gets close is split along a real responsibility: a type of its own, with its own reason to change. One class cut across several files only to shorten them is not a split.
 
 ## 8. Rules for reaching vatSys internals
 
@@ -174,7 +175,7 @@ An unhandled exception inside vatSys ends the process. A crash while a controlle
 
 The plugin does not patch vatSys methods. Harmony and other code-rewriting techniques are not used. A change that needs one starts with an issue and the repository owner's agreement.
 
-**All reflection lives in one module**, `Internals/VatsysInternals.cs`. No other file names a non-public vatSys member. Each thing the plugin needs from inside vatSys is one target in that module.
+**All reflection lives in one folder**, `Internals/`. No file outside it names a non-public vatSys member. Each thing the plugin needs from inside vatSys is one target, declared in `Internals/VatsysInternals.cs`. The other files in the folder hold the lookups and the operations behind a target.
 
 **Every target must:**
 
