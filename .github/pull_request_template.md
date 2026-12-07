@@ -1,9 +1,23 @@
-<!-- 标题带类型前缀，例如 feat: add playback controls -->
+<!--
+Title: Conventional Commits, for example `feat: add playback controls`.
+Before opening, go through the self-check in CONTRIBUTING.md section 6.
+-->
 
-## 内容
+## Summary
 
-<!-- 改了什么，为什么改 -->
+<!-- What this pull request changes and why. Link the issue it closes, if any. -->
 
-## 测试
+## How it was tested
 
-<!-- 跑了哪些测试；改动涉及窗口或 vatSys 行为时，写明在 vatSys 里手动确认了什么 -->
+<!--
+Commands you ran and their result.
+If the change affects a window or vatSys behaviour, say what you checked in vatSys.
+-->
+
+## Screenshots
+
+<!-- For window changes. Delete this section otherwise. -->
+
+## Notes for the reviewer
+
+<!-- Where to start reading, known limits, follow-up work. Delete this section if empty. -->
