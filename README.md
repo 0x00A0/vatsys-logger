@@ -2,7 +2,9 @@
 
 # vatSys Logger
 
-**Record a vatSys connection. Play it back inside vatSys.**
+**A playback plugin for vatSys.**
+
+**English** | [简体中文](README.zh-CN.md)
 
 [![Build](https://github.com/0x00A0/vatsys-logger/actions/workflows/build.yml/badge.svg)](https://github.com/0x00A0/vatsys-logger/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/0x00A0/vatsys-logger?include_prereleases)](../../releases)
@@ -18,9 +20,9 @@
 
 ---
 
-vatSys Logger is a plugin for [vatSys](https://virtualairtrafficsystem.com/). While you control, it keeps every packet your vatSys exchanges with the network in a **recording**. Later you open that recording and vatSys shows the session again at its original pace, on your own screen, with your own maps and labels.
+vatSys Logger is a plugin for [vatSys](https://virtualairtrafficsystem.com/). While you control, it stores every FSD packet your vatSys exchanges with the network in a **recording**. With that file vatSys can play the session back later with exactly the same operations.
 
-Use it to review a session after an event, to look again at a situation you want to understand, or to show a trainee what a busy sector looked like.
+How the plugin works and how it is used were inspired by the built-in playback of EuroScope.
 
 ## Contents
 
@@ -29,7 +31,6 @@ Use it to review a session after an event, to look again at a situation you want
 - [Record](#record)
 - [Play back](#play-back)
 - [What a recording contains](#what-a-recording-contains)
-- [Limits](#limits)
 - [Roadmap](#roadmap)
 - [Build from source](#build-from-source)
 - [Contributing](#contributing)
@@ -39,15 +40,13 @@ Use it to review a session after an event, to look again at a situation you want
 
 | | |
 |---|---|
-| **Records without interfering** | On the live network the plugin only reads. It never sends, changes or delays a packet. |
-| **Playback inside vatSys** | A recording is shown by vatSys itself, so tracks, labels, strips and windows look the way you set them up. |
-| **One press to start** | Pick a recording and press play. vatSys connects to the playback server on your own machine by itself. |
-| **Player controls** | Play, pause, jump one minute forward, and speeds of 1x, 2x, 4x, 8x and 16x. A bar shows where you are in the recording, and a click on it jumps ahead to that point. |
-| **Your part is shown too** | What the recorded controller did is done again during playback: activation, acceptance, hand-off, drop, cleared level, and a changed route or requested level. |
-| **Text messages too** | Messages the recorded controller sent, and text received on the frequencies, show in vatSys's message windows. |
-| **Recorded time** | During playback the clock in the menu bar and the time on every text message show the time of the recording. |
-| **Credentials stay out** | Your password or token is replaced before a login packet is stored. Your saved login is put back when playback ends. |
-| **Fails quietly** | If a vatSys version lacks something the plugin needs, that feature turns off, you are told once and vatSys keeps working. |
+| **Non-intrusive recording** | On the live VATSIM network the plugin only **reads**. It never sends or alters any data. |
+| **Faithful playback** | A recording is processed and shown by vatSys itself, so tracks, labels, strips and windows follow what was done in the original session. The controller's activation, acceptance, hand-off, drop, level changes and route amendments are all performed again. |
+| **One-click playback** | Pick a recording and play it. vatSys connects to the plugin's local playback server by itself. |
+| **Player controls** | The same playback controls as EuroScope. |
+| **Full text message history** | Messages the controller sent and received, and the text instructions sent and received on the frequencies, are recorded for playback as well. |
+| **Password safety** | Your password or token is replaced before a login packet is stored. Your saved login is put back when playback ends, which keeps the controller's VATSIM account safe. |
+| **Works with every vatSys sector and plugin** | The plugin only records the FSD packets as they are. A recording does not depend on a particular vatSys version or plugin. |
 
 ## Install
 
@@ -74,13 +73,13 @@ To remove the plugin, close vatSys and delete the `VatsysLogger` folder.
 2. Connect and control as usual.
 3. After you disconnect, a small window asks **Keep this recording?** Choose **Keep** or **Discard**. Closing the window keeps the file.
 
-Recordings are plain text files in:
+A recording is a plain text log in the same format as EuroScope's. Because the two radar clients differ, the contents may not be compatible with each other. Recordings are saved in:
 
 ```
 Documents\vatSys Files\Recordings\
 ```
 
-Each file is named after the UTC time of its first packet and your callsign, for example `20261206_2125_ZSSS_F_APP.txt`.
+Each file is named after the UTC time of its first packet and your callsign, for example `20261206_2125_ZSSS_APP.txt`.
 
 ## Play back
 
@@ -89,35 +88,24 @@ Each file is named after the UTC time of its first packet and your callsign, for
 3. Press **Browse...** and pick a recording. The window shows the file and the recorded controller.
 4. Press play. vatSys opens a connection to the **Playback** server as the recorded controller, and the session starts.
 
-While a recording is selected, the connect window shows a **Playback** server with the callsign and password fields locked. They are filled in for you. Never type your real password there.
+While a recording is selected, the connect window shows a **Playback** server with the callsign and password fields locked.
 
 | Control | Does |
 |---|---|
 | Play / pause | Starts, pauses and resumes playback. While paused the picture stays as it is and **PAUSED** flashes at the top of the main window. |
 | Forward | Jumps one minute ahead. |
-| Speed | 1x, 2x, 4x, 8x or 16x. Ground speeds and history dots stay as they were recorded. |
-| Position bar | Shows the start time, the end time and the current time in UTC. Click a later point to jump there. |
-| Suppress alerts | While it is selected, vatSys raises no alert during playback. It starts unselected each time the window opens. |
-| Play audio | Not available yet. It is the place for frequency audio, see the [roadmap](#roadmap). |
+| Speed | Plays at 1x, 2x, 4x, 8x or 16x. |
+| Position bar | Shows the start time, the end time and the current time. Click it to jump ahead. |
+| Suppress alerts | Suppresses all alerts during playback. |
+| Play audio | TODO |
 
-Close the playback window to end playback. The connect window and your saved login go back to what they were.
+Close the playback window to end playback. The connect window and your saved login go back to what they are for a normal connection.
 
 ## What a recording contains
 
-A recording holds every packet your vatSys sent and received during one connection, each with the time it was seen. That includes the callsigns, real names and network IDs of the pilots and controllers who were in range, and their text messages on your frequencies and to you.
+A recording holds every packet the controller's vatSys sent and received during one connection, each with its time. That includes the callsigns, real names and network IDs of the pilots and controllers who were in range, and their text messages on your frequencies and to you.
 
-Your own password or token is not in it.
-
-Think about the other people in a recording before you share one.
-
-## Limits
-
-- **vatSys Logger recordings only.** Files written by other clients cannot be played back.
-- **Forward only.** You can pause and jump ahead. You cannot go back. To see an earlier part, select the recording again.
-- **Not every action is repeated yet.** Activation, acceptance, hand-off, drop, cleared level, and a changed route or requested level are performed again. Other things the recorded controller did may not show.
-- **Some details may differ.** Anything vatSys decides for itself during playback, such as alerts or automatic coordination, can differ from the original session.
-- **Estimated times follow your clock.** The times vatSys works out from estimates, on labels and strips, follow your computer's clock and not the recording's.
-- **One connection at a time.** Playback does not start while vatSys is connected to the network.
+Before you share a recording, be sure to consider the privacy of the other people in it.
 
 ## Roadmap
 
@@ -125,7 +113,7 @@ Think about the other people in a recording before you share one.
 - [ ] **Playback from any position.** Jump to any point of a recording, forward or back.
 - [ ] **Full EuroScope log playback.** Play back log files written by EuroScope, not only vatSys Logger's own recordings.
 
-Have a suggestion? Open an [issue](../../issues).
+Have an idea or a suggestion? Open an [issue](../../issues) or [contribute](#contributing).
 
 ## Build from source
 
@@ -147,9 +135,9 @@ dotnet test tests/VatsysLogger.Tests -c Release
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It is the engineering standard for this repository and covers the code structure, the rules for reaching vatSys internals, testing and privacy.
+Bug reports and pull requests are welcome. Be sure to read [CONTRIBUTING.md](CONTRIBUTING.md) first. It is the engineering standard for this repository and sets out the code structure, the rules for reaching vatSys internals, testing and the privacy policy.
 
-Please do not attach a real recording to a public issue.
+Unless it is necessary, please do not attach a real recording to a public issue.
 
 ## License
 
