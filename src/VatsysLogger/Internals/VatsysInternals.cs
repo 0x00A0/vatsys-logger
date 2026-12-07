@@ -3,8 +3,11 @@
 // with the additional permission in LICENSE-EXCEPTION.
 
 using System;
+using System.Reflection;
+using RossCarlson.Vatsim.Network;
 using vatsys;
 using VatsysLogger.Core;
+using static VatsysLogger.Internals.TypedMember;
 
 namespace VatsysLogger.Internals
 {
@@ -15,6 +18,70 @@ namespace VatsysLogger.Internals
     /// </summary>
     internal static class VatsysInternals
     {
+        /// <summary>The non-public singleton <c>Network.Instance</c>, or null.</summary>
+        private static readonly FieldInfo NetworkInstance = Field(typeof(Network).GetField("Instance", HiddenStatic), typeof(Network));
+
+        /// <summary>
+        /// The non-public address of vatSys's local server entry, <c>Network.LocalServerURL</c>,
+        /// or null.
+        /// </summary>
+        private static readonly FieldInfo LocalServerAddress = Field(typeof(Network).GetField("LocalServerURL", HiddenStatic), typeof(string));
+
+        /// <summary>
+        /// Reads the network session of the main (controlling) connection: the non-public
+        /// singleton <c>Network.Instance</c>, then its <c>VATSIM</c> field. vatSys puts a new
+        /// session there on every connect, so the reader is called each time. The ATIS
+        /// connection keeps its own session elsewhere and is never reached through this.
+        /// </summary>
+        internal static readonly InternalTarget<Func<FSDSession>> MainSession = Target<Func<FSDSession>>("Recording", () =>
+        {
+            var instance = NetworkInstance;
+            var session = Field(typeof(Network).GetField("VATSIM", HiddenInstance), typeof(FSDSession));
+            if (instance == null || session == null)
+            {
+                return null;
+            }
+
+            return () =>
+            {
+                var network = instance.GetValue(null);
+                return network == null ? null : session.GetValue(network) as FSDSession;
+            };
+        });
+
+        /// <summary>
+        /// Reads the fields of the login vatSys has just sent on its local server entry, or
+        /// null when the current connection is to any other server. On that entry vatSys sends
+        /// the login before it tells plugins about the connection, so it cannot be seen on the
+        /// wire. Returns callsign, real name, CID and rating; the password is never read.
+        /// </summary>
+        internal static readonly InternalTarget<Func<Tuple<string, string, string, int>>> LocalServerLogin =
+            Target<Func<Tuple<string, string, string, int>>>("Recording on the vatSys local server entry", () =>
+            {
+                var localAddress = LocalServerAddress;
+                var realName = Field(typeof(Network).GetField("realName", HiddenStatic), typeof(string));
+                var cid = Field(typeof(Network).GetField("controllerID", HiddenStatic), typeof(string));
+                var rating = Field(typeof(Network).GetField("rating", HiddenStatic), typeof(NetworkRating));
+                if (localAddress == null || realName == null || cid == null || rating == null)
+                {
+                    return null;
+                }
+
+                return () =>
+                {
+                    if (Network.ServerIP != localAddress.GetValue(null) as string)
+                    {
+                        return null;
+                    }
+
+                    return Tuple.Create(
+                        Network.Callsign,
+                        realName.GetValue(null) as string,
+                        cid.GetValue(null) as string,
+                        Convert.ToInt32(rating.GetValue(null)));
+                };
+            });
+
         internal static void Report(string message)
         {
             try
@@ -25,6 +92,11 @@ namespace VatsysLogger.Internals
             {
                 // Nothing may travel back into vatSys.
             }
+        }
+
+        private static InternalTarget<T> Target<T>(string feature, Func<T> resolve) where T : class
+        {
+            return new InternalTarget<T>(feature, resolve, Report);
         }
     }
 }

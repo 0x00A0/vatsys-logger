@@ -18,6 +18,10 @@
       <HintPath>$(VatSysDir)\bin\vatSys.exe</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="RossCarlson.Vatsim.Network">
+      <HintPath>$(VatSysDir)\bin\RossCarlson.Vatsim.Network.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="System.ComponentModel.Composition" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
