@@ -38,6 +38,12 @@ namespace VatsysLogger.Core
         /// <summary>The level, or the upper level of a block; -1 for none and for the requested level.</summary>
         public int Upper { get; }
 
+        /// <summary>The upper level to set on a record whose requested level is <paramref name="requestedLevel"/>.</summary>
+        public int UpperOn(int requestedLevel)
+        {
+            return IsRequestedLevel ? requestedLevel : Upper;
+        }
+
         /// <summary>
         /// The cleared level a recorded <c>TA</c> value stands for, or null when the value is
         /// none of the forms vatSys sends. A block whose lower level is above its upper level is
@@ -72,6 +78,12 @@ namespace VatsysLogger.Core
             }
 
             return null;
+        }
+
+        /// <summary>Whether a flight data record holds exactly this cleared level.</summary>
+        public bool IsSetOn(FdrStatus record)
+        {
+            return record.ClearedLower == Lower && record.ClearedUpper == UpperOn(record.RequestedLevel);
         }
     }
 }
