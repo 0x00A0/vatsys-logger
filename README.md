@@ -4,6 +4,8 @@
 
 **Record a vatSys connection. Play it back inside vatSys.**
 
+[![Build](https://github.com/0x00A0/vatsys-logger/actions/workflows/build.yml/badge.svg)](https://github.com/0x00A0/vatsys-logger/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/0x00A0/vatsys-logger?include_prereleases)](../../releases)
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![vatSys plugin](https://img.shields.io/badge/vatSys-plugin-2b5f8a.svg)](https://virtualairtrafficsystem.com/)
 [![.NET Framework 4.7.2](https://img.shields.io/badge/.NET%20Framework-4.7.2-512bd4.svg)](https://dotnet.microsoft.com/download/dotnet-framework/net472)
@@ -40,8 +42,8 @@ Use it to review a session after an event, to look again at a situation you want
 | **Records without interfering** | On the live network the plugin only reads. It never sends, changes or delays a packet. |
 | **Playback inside vatSys** | A recording is shown by vatSys itself, so tracks, labels, strips and windows look the way you set them up. |
 | **One press to start** | Pick a recording and press play. vatSys connects to the playback server on your own machine by itself. |
-| **Player controls** | Play, pause, jump one minute forward, and speeds of 1x, 2x, 4x, 8x and 16x. A bar shows where you are in the recording. |
-| **Your part is shown too** | Aircraft the recorded controller activated and accepted are activated and accepted again during playback. |
+| **Player controls** | Play, pause, jump one minute forward, and speeds of 1x, 2x, 4x, 8x and 16x. A bar shows where you are in the recording, and a click on it jumps ahead to that point. |
+| **Your part is shown too** | What the recorded controller did is done again during playback: activation, acceptance, hand-off, drop and cleared level. |
 | **Credentials stay out** | Your password or token is replaced before a login packet is stored. Your saved login is put back when playback ends. |
 | **Fails quietly** | If a vatSys version lacks something the plugin needs, that feature turns off, you are told once and vatSys keeps working. |
 
@@ -49,16 +51,16 @@ Use it to review a session after an event, to look again at a situation you want
 
 Requirements: Windows and vatSys.
 
-No release has been published yet. Until the first one, [build the plugin from source](#build-from-source).
-
-1. Close vatSys.
-2. Put `VatsysLogger.dll` into a folder named `VatsysLogger` under your profile's plugin folder:
+1. Download `VatsysLogger-<version>.zip` from the [releases page](../../releases).
+2. Close vatSys.
+3. Unzip it into your profile's plugin folder, so that you have:
 
    ```
    Documents\vatSys Files\Profiles\<Profile>\Plugins\VatsysLogger\VatsysLogger.dll
    ```
 
-3. Start vatSys with that profile. A **Logger** menu appears in the menu bar.
+4. If Windows blocked the file, open its Properties and tick **Unblock**.
+5. Start vatSys with that profile. A **Logger** menu appears in the menu bar.
 
 To remove the plugin, close vatSys and delete the `VatsysLogger` folder.
 
@@ -90,7 +92,7 @@ While a recording is selected, the connect window shows a **Playback** server wi
 | Play / pause | Starts, pauses and resumes playback. |
 | Forward | Jumps one minute ahead. |
 | Speed | 1x, 2x, 4x, 8x or 16x. |
-| Position bar | Shows the start time, the end time and the current time in UTC. |
+| Position bar | Shows the start time, the end time and the current time in UTC. Click a later point to jump there. |
 
 Close the playback window to end playback. The connect window and your saved login go back to what they were.
 
@@ -106,7 +108,7 @@ Think about the other people in a recording before you share one.
 
 - **vatSys Logger recordings only.** Files written by other clients cannot be played back.
 - **Forward only.** You can pause and jump ahead. You cannot go back. To see an earlier part, select the recording again.
-- **Not every action is repeated yet.** Activation and acceptance are performed again. Other things the recorded controller did may not show.
+- **Not every action is repeated yet.** Activation, acceptance, hand-off, drop and cleared level are performed again. Other things the recorded controller did may not show.
 - **Some details may differ.** Anything vatSys decides for itself during playback, such as alerts or automatic coordination, can differ from the original session.
 - **One connection at a time.** Playback does not start while vatSys is connected to the network.
 
