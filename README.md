@@ -92,7 +92,7 @@ While a recording is selected, the connect window shows a **Playback** server wi
 
 | Control | Does |
 |---|---|
-| Play / pause | Starts, pauses and resumes playback. |
+| Play / pause | Starts, pauses and resumes playback. While paused the picture stays as it is and **PAUSED** flashes at the top of the main window. |
 | Forward | Jumps one minute ahead. |
 | Speed | 1x, 2x, 4x, 8x or 16x. Ground speeds and history dots stay as they were recorded. |
 | Position bar | Shows the start time, the end time and the current time in UTC. Click a later point to jump there. |

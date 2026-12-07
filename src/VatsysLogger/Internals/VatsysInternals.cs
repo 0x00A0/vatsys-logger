@@ -118,6 +118,16 @@ namespace VatsysLogger.Internals
         internal static readonly InternalTarget<AlertSuppressionPatch> AlertSuppression =
             Target("Suppressing alerts in playback", AlertSuppressionPatch.Apply);
 
+        /// <summary>
+        /// Keeping the picture as it is while playback is paused: a patch that skips the vatSys
+        /// methods which remove aircraft and controllers and coast tracks when no position
+        /// arrives, see <see cref="PauseFreezePatch"/>. vatSys runs them on its own timers and
+        /// the public API cannot hold them. When this is missing, aircraft leave the screen and
+        /// the controller's own aircraft are released during a pause of more than 30 s.
+        /// </summary>
+        internal static readonly InternalTarget<PauseFreezePatch> PauseFreeze =
+            Target("Keeping aircraft during a paused playback", PauseFreezePatch.Apply);
+
         internal static void Report(string message)
         {
             try

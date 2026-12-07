@@ -15,8 +15,8 @@ namespace VatsysLogger.Internals
 {
     /// <summary>
     /// The patch behind <see cref="VatsysInternals.PlaybackSpeed"/>. It changes what three
-    /// methods of <c>RDP</c> and <c>RDP.RadarTrack</c> work with, and only while a speed above
-    /// 1x is set:
+    /// methods of <c>RDP</c> and <c>RDP.RadarTrack</c> work with, while a speed above 1x is set
+    /// or playback was paused between two positions (<see cref="PauseFreezePatch"/>):
     /// <list type="bullet">
     /// <item><c>double CalculateGroundSpeed(Coordinate, DateTime, IList&lt;RadarTrackHistory&gt;)</c>:
     /// the time argument is moved to the recorded arrival of the position.</item>
@@ -28,7 +28,7 @@ namespace VatsysLogger.Internals
     /// (<see cref="SpeedCorrection.HistoryFill"/>), so the history dots follow the track as
     /// closely as at 1x.</item>
     /// </list>
-    /// At 1x the methods run untouched.
+    /// At 1x and without a pause the methods change nothing.
     /// </summary>
     internal sealed class PlaybackSpeedPatch
     {
@@ -97,7 +97,7 @@ namespace VatsysLogger.Internals
             try
             {
                 var speed = _speed;
-                if (speed == 1 || __2 == null)
+                if (__2 == null)
                 {
                     return;
                 }
@@ -107,7 +107,8 @@ namespace VatsysLogger.Internals
                 {
                     if (!__2[i].IsCoast)
                     {
-                        __1 = SpeedCorrection.RecordedArrival(__2[i].Timestamp, __1, speed);
+                        var running = __1 - PauseFreezePatch.PausedBetween(__2[i].Timestamp, __1);
+                        __1 = SpeedCorrection.RecordedArrival(__2[i].Timestamp, running, speed);
                         return;
                     }
                 }
@@ -154,7 +155,7 @@ namespace VatsysLogger.Internals
                     return;
                 }
 
-                var wall = pilot.LastUpdate - __0.Timestamp;
+                var wall = pilot.LastUpdate - __0.Timestamp - PauseFreezePatch.PausedBetween(__0.Timestamp, pilot.LastUpdate);
                 var missing = SpeedCorrection.MissingHistoryPoints(wall, speed);
                 for (var step = Math.Max(1, missing - SpeedCorrection.MostHistoryPoints + 1); step <= missing; step++)
                 {
