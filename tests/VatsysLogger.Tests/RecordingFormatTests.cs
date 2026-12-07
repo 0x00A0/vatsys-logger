@@ -111,6 +111,32 @@ namespace VatsysLogger.Tests
         }
 
         [Fact]
+        public void The_recorded_controller_is_the_callsign_of_the_first_sent_login()
+        {
+            var text =
+                "[2026-12-06 12:34:56.700 RX]\r\n" +
+                "#AAZZZZ_CTR:SERVER:Other Person:1000002::5:100\r\n" +
+                "[2026-12-06 12:34:56.789 TX]\r\n" +
+                "#AAZZZZ_APP:SERVER:Test Person:1000001:[REDACTED]:5:9\r\n" +
+                "[2026-12-06 12:40:00.000 TX]\r\n" +
+                "#AAZZZZ_DEP:SERVER:Test Person:1000001:[REDACTED]:5:9\r\n";
+            Assert.True(RecordingFormat.TryRead(text, out var packets));
+
+            Assert.Equal("ZZZZ_APP", RecordingFormat.RecordedControllerCallsign(packets));
+        }
+
+        [Fact]
+        public void A_recording_without_a_sent_login_has_no_recorded_controller()
+        {
+            var text =
+                "[2026-12-06 12:34:56.910 RX]\r\n" +
+                "#TMSERVER:ZZZZ_APP:Welcome to the test server\r\n";
+            Assert.True(RecordingFormat.TryRead(text, out var packets));
+
+            Assert.Null(RecordingFormat.RecordedControllerCallsign(packets));
+        }
+
+        [Fact]
         public void The_file_name_carries_the_utc_date_and_time_of_the_first_record_and_the_callsign()
         {
             var name = RecordingFormat.FileName(Utc(2026, 12, 6, 23, 59, 59, 999), "ZZZZ_APP", _ => false);
