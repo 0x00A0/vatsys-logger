@@ -78,6 +78,24 @@ namespace VatsysLogger.Core
         }
 
         /// <summary>
+        /// Playback time from the first record to the latest one. The latest is not always the
+        /// last: the system clock may have been set back while recording.
+        /// </summary>
+        public static TimeSpan Length(IReadOnlyList<RecordedPacket> recording)
+        {
+            var latest = recording[0].Time;
+            foreach (var packet in recording)
+            {
+                if (packet.Time > latest)
+                {
+                    latest = packet.Time;
+                }
+            }
+
+            return latest - recording[0].Time;
+        }
+
+        /// <summary>
         /// The file name for a recording: <c>yyyyMMdd_HHmm_&lt;callsign&gt;.txt</c> from the UTC time of
         /// its first record, with <c>_2</c>, <c>_3</c> and so on added when the name is taken.
         /// </summary>

@@ -5,9 +5,10 @@
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
-  <!-- The pure-logic layer is compiled straight into the tests, so they run without vatSys. -->
+  <!-- The pure-logic layer and the playback listener are compiled straight into the tests, so they run without vatSys. -->
   <ItemGroup>
     <Compile Include="..\..\src\VatsysLogger\Core\**\*.cs" LinkBase="Core" />
+    <Compile Include="..\..\src\VatsysLogger\Transport\**\*.cs" LinkBase="Transport" />
   </ItemGroup>
 
   <ItemGroup>
