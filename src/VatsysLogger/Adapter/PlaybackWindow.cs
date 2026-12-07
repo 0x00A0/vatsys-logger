@@ -56,10 +56,8 @@ namespace VatsysLogger
         private readonly Stopwatch _driverWall = Stopwatch.StartNew();
         private readonly RepeatedOperationDriver _driver;
 
-        /// <summary>Null when this vatSys cannot be patched; playback then runs at 1x only.</summary>
-        private readonly PlaybackSpeedPatch _speedPatch;
+        private readonly PlaybackEffects _effects = new PlaybackEffects();
         private readonly Action<PlaybackMessage> _sendMessage;
-        private readonly AlertSuppressionPatch _alertPatch;
 
         private PlaybackServer _server;
         private Action _restoreEntry;
@@ -110,9 +108,8 @@ namespace VatsysLogger
                 _speeds[i].Click += (s, e) => Guard(() => ChangeSpeed(speed));
             }
 
-            VatsysInternals.AlertSuppression.TryGet(out _alertPatch);
             _suppressAlerts = WindowLayout.Choice(this, m, optionsY, OptionWidth, "Suppress alerts");
-            _suppressAlerts.Enabled = _alertPatch != null;
+            _suppressAlerts.Enabled = _effects.CanSuppressAlerts;
             _suppressAlerts.Click += (s, e) => _suppressAlerts.Selected = !_suppressAlerts.Selected;
 
             // Playing the audio of the frequencies is not built yet; the option is shown, never selectable.
@@ -126,7 +123,6 @@ namespace VatsysLogger
             _bar.PositionClicked += position => Guard(() => JumpTo(position));
 
             _driver = new RepeatedOperationDriver(new VatsysFdrControl(IsOnPlayback));
-            VatsysInternals.PlaybackSpeed.TryGet(out _speedPatch);
             VatsysInternals.SendMessage.TryGet(out _sendMessage);
 
             // The clock runs on the server thread; the window reads its position a few times a second.
@@ -166,6 +162,7 @@ namespace VatsysLogger
         {
             Guard(_positionTimer.Dispose);
             Guard(StopServer);
+            Guard(_effects.Dispose);
             base.OnFormClosed(e);
         }
 
@@ -330,8 +327,7 @@ namespace VatsysLogger
             // One take is one batch: what became due together since the last tick.
             _driver.Add(_server.TakeOperations());
             var onPlayback = IsOnPlayback();
-            _speedPatch?.SetSpeed(onPlayback ? _server.Speed : 1);
-            _alertPatch?.SetSuppressed(onPlayback && _suppressAlerts.Selected);
+            _effects.Apply(onPlayback, _server.Speed, _suppressAlerts.Selected, _server.IsPaused);
             if (onPlayback)
             {
                 _driver.Tick(_driverWall.Elapsed);
@@ -429,7 +425,7 @@ namespace VatsysLogger
             var speed = usable ? _server.Speed : 1;
             for (var i = 0; i < Speeds.Length; i++)
             {
-                _speeds[i].Enabled = usable && state != PlaybackServerState.Finished && (Speeds[i] == 1 || _speedPatch != null);
+                _speeds[i].Enabled = usable && state != PlaybackServerState.Finished && (Speeds[i] == 1 || _effects.CanChangeSpeed);
                 _speeds[i].Selected = Speeds[i] == speed;
             }
         }
@@ -475,8 +471,7 @@ namespace VatsysLogger
             _connectWindowLock?.Dispose();
             _connectWindowLock = null;
             _driver.Clear();
-            _speedPatch?.SetSpeed(1);
-            _alertPatch?.SetSuppressed(false);
+            _effects.Reset();
             _server?.Dispose();
             _server = null;
             _offering = false;
