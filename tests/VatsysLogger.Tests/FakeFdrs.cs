@@ -87,7 +87,7 @@ namespace VatsysLogger.Tests
         public void Accept(string aircraft)
         {
             var fdr = Called(aircraft, "Accept");
-            if (fdr.State == FdrState.Uncontrolled || fdr.State == FdrState.Inhibited
+            if (fdr.State == FdrState.Uncontrolled || fdr.State == FdrState.Inhibited || fdr.State == FdrState.Controlled
                 || fdr.State == FdrState.Handover || fdr.State == FdrState.HandoverFirst)
             {
                 fdr.State = FdrState.Controlled;

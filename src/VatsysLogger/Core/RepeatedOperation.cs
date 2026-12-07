@@ -47,7 +47,7 @@ namespace VatsysLogger.Core
     /// <summary>
     /// The operations that bring a record forward towards CONTROLLED, one call per state:
     /// estimate below COORDINATED, hand off first at COORDINATED, accept from UNCONTROLLED,
-    /// HANDOVER_FIRST, HANDOVER or INHIBITED. Nothing helps a record CONTROLLED by someone else.
+    /// HANDOVER_FIRST, HANDOVER, INHIBITED or CONTROLLED by someone else.
     /// </summary>
     internal abstract class TowardsControlledOperation : RepeatedOperation
     {
@@ -70,9 +70,8 @@ namespace VatsysLogger.Core
                 case FdrState.HandoverFirst:
                 case FdrState.Handover:
                 case FdrState.Inhibited:
-                    return Accept;
                 case FdrState.Controlled:
-                    return null;
+                    return Accept;
                 default:
                     return Estimate;
             }
