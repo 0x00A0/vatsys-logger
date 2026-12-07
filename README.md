@@ -110,6 +110,7 @@ Think about the other people in a recording before you share one.
 - **Forward only.** You can pause and jump ahead. You cannot go back. To see an earlier part, select the recording again.
 - **Not every action is repeated yet.** Activation, acceptance, hand-off, drop and cleared level are performed again. Other things the recorded controller did may not show.
 - **Some details may differ.** Anything vatSys decides for itself during playback, such as alerts or automatic coordination, can differ from the original session.
+- **Estimated times follow your clock.** The times vatSys works out from estimates, on labels and strips, follow your computer's clock and not the recording's.
 - **One connection at a time.** Playback does not start while vatSys is connected to the network.
 
 ## Roadmap

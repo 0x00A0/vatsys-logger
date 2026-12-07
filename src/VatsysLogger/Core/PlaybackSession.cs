@@ -30,14 +30,21 @@ namespace VatsysLogger.Core
         private readonly DateTime _recordingStart;
         private readonly string _recordedController;
         private readonly string _serverAddress;
+        private readonly Func<DateTime> _utcNow;
         private readonly Dictionary<string, string> _flightPlans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<PendingHandOff> _pendingHandOffs = new List<PendingHandOff>();
         private readonly List<string> _released = new List<string>();
         private int _next;
 
         /// <param name="serverAddress">The address the client connected to, given in answer to its IP query.</param>
-        public PlaybackSession(IReadOnlyList<RecordedPacket> recording, string serverAddress)
+        /// <param name="utcNow">
+        /// The clock of the client. Estimates are sent with their times moved from the recorded
+        /// time of the position to this clock (<see cref="EstimateTime"/>). Without it they are
+        /// sent as recorded.
+        /// </param>
+        public PlaybackSession(IReadOnlyList<RecordedPacket> recording, string serverAddress, Func<DateTime> utcNow = null)
         {
+            _utcNow = utcNow;
             _serverAddress = serverAddress;
             _recording = recording;
             _recordingStart = recording[0].Time;
@@ -149,6 +156,15 @@ namespace VatsysLogger.Core
                 }
 
                 due.Add(packet);
+            }
+
+            if (_utcNow != null)
+            {
+                var later = _utcNow() - position;
+                for (var i = 0; i < due.Count; i++)
+                {
+                    due[i] = EstimateTime.Shift(due[i], later);
+                }
             }
 
             return due;

@@ -106,21 +106,30 @@ namespace VatsysLogger
         /// Accepts as the controller's own accept does: starts tracking an untracked aircraft or
         /// takes a handoff from another controller. What vatSys sends for it goes to the playback
         /// server, which ignores it. An aircraft already tracked by me is only given the state.
+        /// An aircraft someone else tracks without a handoff is first handed to my sector here:
+        /// the handoff to me was in the recording, but vatSys refuses one that reaches it before
+        /// the flight is active, as happens when a jump makes an hour of packets due at once.
         /// </summary>
         private static void TakeJurisdiction(FDP2.FDR fdr)
         {
-            if (!fdr.IsTracked || (fdr.IsHandoff && !fdr.IsTrackedByMe))
+            var mine = MMI.SectorsControlled.FirstOrDefault();
+            if (fdr.IsTrackedByMe)
             {
-                MMI.AcceptJurisdiction(fdr);
-            }
-            else if (fdr.IsTrackedByMe)
-            {
-                var sector = fdr.ControllingSector ?? MMI.SectorsControlled.FirstOrDefault();
+                var sector = fdr.ControllingSector ?? mine;
                 if (sector != null)
                 {
                     FDP2.AcceptJurisdiction(fdr, sector);
                 }
+
+                return;
             }
+
+            if (fdr.IsTracked && !fdr.IsHandoff && mine != null)
+            {
+                FDP2.Handoff(fdr, mine);
+            }
+
+            MMI.AcceptJurisdiction(fdr);
         }
 
         private static FDP2.FDR Find(string aircraft)

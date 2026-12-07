@@ -126,7 +126,7 @@ namespace VatsysLogger.Tests
         }
 
         [Fact]
-        public void Repeated_operations_are_handed_out_once_after_the_packets_before_them_were_sent()
+        public void Repeated_operations_are_handed_out_once_after_the_client_has_read_the_packets_before_them()
         {
             Assert.True(RecordingFormat.TryRead(
                 "[2026-12-06 12:00:00.000 TX]\r\n" +
@@ -146,7 +146,11 @@ namespace VatsysLogger.Tests
                 {
                     var stream = client.GetStream();
                     Write(stream, "#AAZZZZ_APP:SERVER:Test Person:1000001:not-a-real-pass:5:9\r\n");
-                    Assert.Equal("@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0\r\n", Read(stream, 1));
+                    Assert.Equal("@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0\r\n$CQSERVER:ZZZZ_APP:CAPS\r\n", Read(stream, 2));
+                    Thread.Sleep(200);
+                    Assert.Empty(server.TakeOperations());
+
+                    Write(stream, "$CRZZZZ_APP:SERVER:CAPS:VERSION=1\r\n");
                     var operations = server.TakeOperations();
                     WaitFor(() => operations.Count > 0 || (operations = server.TakeOperations()).Count > 0);
 
@@ -178,7 +182,8 @@ namespace VatsysLogger.Tests
                 {
                     var stream = client.GetStream();
                     Write(stream, "#AAZZZZ_APP:SERVER:Test Person:1000001:not-a-real-pass:5:9\r\n");
-                    Assert.Equal("#TMZZZZ_CTR:ZZZZ_APP:Hello from the test\r\n", Read(stream, 1));
+                    Assert.Equal("$CQSERVER:ZZZZ_APP:CAPS\r\n#TMZZZZ_CTR:ZZZZ_APP:Hello from the test\r\n", Read(stream, 2));
+                    Write(stream, "$CRZZZZ_APP:SERVER:CAPS:VERSION=1\r\n");
                     var operations = server.TakeOperations();
                     WaitFor(() => operations.Count > 0 || (operations = server.TakeOperations()).Count > 0);
 

@@ -194,7 +194,7 @@ namespace VatsysLogger.Transport
                         _client = client;
                     }
 
-                    var session = new PlaybackSession(_recording, _address);
+                    var session = new PlaybackSession(_recording, _address, () => DateTime.UtcNow);
                     try
                     {
                         if (IPAddress.IsLoopback(((IPEndPoint)client.Client.RemoteEndPoint).Address))
@@ -258,6 +258,7 @@ namespace VatsysLogger.Transport
             var buffer = new byte[4096];
             var chars = new char[Encoding.Default.GetMaxCharCount(buffer.Length)];
             var received = new StringBuilder();
+            var digest = new DigestGate(RecordingFormat.RecordedControllerCallsign(_recording));
 
             while (!_stopping)
             {
@@ -279,6 +280,7 @@ namespace VatsysLogger.Transport
                     foreach (var packet in TakeLines(received))
                     {
                         Send(stream, session.FromClient(packet));
+                        HandOut(digest.Release(packet));
                     }
 
                     if (session.IsRefused)
@@ -300,14 +302,19 @@ namespace VatsysLogger.Transport
                 Send(stream, session.AdvanceTo(RunningPosition(), out var operations));
                 SetState(session.IsFinished ? PlaybackServerState.Finished : PlaybackServerState.Playing);
 
-                // After the state: whoever takes an operation sees the server playing.
+                // The operations are handed out once vatSys has read the packets before them.
                 if (operations.Count > 0)
                 {
-                    lock (_operationsGate)
-                    {
-                        _operations.AddRange(operations);
-                    }
+                    Send(stream, new[] { digest.Hold(operations) });
                 }
+            }
+        }
+
+        private void HandOut(IReadOnlyList<RepeatedOperation> operations)
+        {
+            lock (_operationsGate)
+            {
+                _operations.AddRange(operations);
             }
         }
 

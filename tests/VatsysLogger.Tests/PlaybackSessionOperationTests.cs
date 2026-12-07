@@ -70,6 +70,30 @@ namespace VatsysLogger.Tests
         }
 
         [Fact]
+        public void Estimates_are_sent_with_their_times_moved_from_the_recorded_time_to_the_clients_clock()
+        {
+            Assert.True(RecordingFormat.TryRead(
+                LoginRecord +
+                "[2026-12-06 12:00:01.000 RX]\r\n" +
+                "$CQZZZZ_CTR:@94835:EST:TST123:ZZAA:0:2:2026-12-06T11:40:00.0000000Z\r\n" +
+                "[2026-12-06 12:00:02.000 TX]\r\n" +
+                "$CQZZZZ_APP:@94835:EST:TST123:ABCDE:3:1:2026-12-06T12:30:00.0000000Z\r\n",
+                out var recording));
+            var clock = new DateTime(2026, 12, 8, 9, 0, 2, DateTimeKind.Utc);
+            var session = new PlaybackSession(recording, ServerAddress, () => clock);
+            session.FromClient(OwnLogin);
+
+            // The position is 12:00:02 on the 6th and the client's clock says 09:00:02 on the 8th.
+            Assert.Equal(
+                new[]
+                {
+                    "$CQZZZZ_CTR:@94835:EST:TST123:ZZAA:0:2:2026-12-08T08:40:00Z",
+                    "$CQZZZZ_APP:@94835:EST:TST123:ABCDE:3:1:2026-12-08T09:30:00Z",
+                },
+                Advance(session, S(2)));
+        }
+
+        [Fact]
         public void Repeated_operations_inside_a_fast_forwarded_start_come_out_at_once_in_order()
         {
             var session = LoggedIn(Operations);

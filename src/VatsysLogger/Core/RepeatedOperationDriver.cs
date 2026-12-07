@@ -69,8 +69,8 @@ namespace VatsysLogger.Core
         void HandOffFirst(string aircraft);
 
         /// <summary>
-        /// Accepts jurisdiction: from UNCONTROLLED, HANDOVER or HANDOVER_FIRST it becomes
-        /// CONTROLLED by me. vatSys first takes an INHIBITED record back to the state it had
+        /// Accepts jurisdiction: from UNCONTROLLED, HANDOVER, HANDOVER_FIRST or CONTROLLED by
+        /// someone else it becomes CONTROLLED by me. vatSys first takes an INHIBITED record back to the state it had
         /// before, so from there it may take more steps.
         /// </summary>
         void Accept(string aircraft);

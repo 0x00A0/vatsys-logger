@@ -151,6 +151,7 @@ namespace VatsysLogger.Tests
         public void An_operation_that_never_takes_effect_times_out_and_the_next_one_for_the_aircraft_runs()
         {
             Fdrs.Set("TST123", FdrState.Controlled);
+            Fdrs.Reacts = false;
             var driver = Driver(Track("TST123"), Activate("TST123"));
 
             driver.Tick(S(0));
@@ -158,7 +159,18 @@ namespace VatsysLogger.Tests
 
             Assert.Equal(new[] { "TST123" }, ReadsAt(driver, 30));
             Assert.Empty(ReadsAt(driver, 31));
-            Assert.Empty(Fdrs.Steps);
+        }
+
+        [Fact]
+        public void Accept_takes_an_aircraft_that_another_controller_holds_without_a_hand_off()
+        {
+            Fdrs.Set("TST123", FdrState.Controlled);
+            var driver = Driver(Track("TST123"));
+
+            driver.Tick(S(0));
+
+            Assert.Equal(new[] { "TST123 Accept" }, Fdrs.Steps);
+            Assert.Equal(Status(FdrState.Controlled, true), Fdrs.Read("TST123"));
         }
 
         [Fact]
