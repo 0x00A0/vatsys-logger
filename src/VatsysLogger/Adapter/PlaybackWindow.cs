@@ -56,6 +56,7 @@ namespace VatsysLogger
 
         /// <summary>Null when this vatSys cannot be patched; playback then runs at 1x only.</summary>
         private readonly PlaybackSpeedPatch _speedPatch;
+        private readonly Action<PlaybackMessage> _sendMessage;
 
         private PlaybackServer _server;
         private Action _restoreEntry;
@@ -114,6 +115,7 @@ namespace VatsysLogger
 
             _driver = new RepeatedOperationDriver(new VatsysFdrControl(IsOnPlayback));
             VatsysInternals.PlaybackSpeed.TryGet(out _speedPatch);
+            VatsysInternals.SendMessage.TryGet(out _sendMessage);
 
             // The clock runs on the server thread; the window reads its position a few times a second.
             // The same tick finds a connect window that vatSys creates after a recording was selected,
@@ -327,6 +329,31 @@ namespace VatsysLogger
             }
 
             _server.Finished(_driver.TakeFinished());
+            SendMessages(_server.TakeMessages(), onPlayback);
+        }
+
+        /// <summary>
+        /// Has vatSys show the text messages it would not show from a packet. Like the
+        /// operations they are dropped when vatSys is not on a playback connection.
+        /// </summary>
+        private void SendMessages(IReadOnlyList<PlaybackMessage> messages, bool onPlayback)
+        {
+            if (!onPlayback || _sendMessage == null)
+            {
+                return;
+            }
+
+            foreach (var message in messages)
+            {
+                try
+                {
+                    _sendMessage(message);
+                }
+                catch (Exception)
+                {
+                    // One message vatSys refuses must not stop playback.
+                }
+            }
         }
 
         /// <summary>

@@ -19,7 +19,8 @@ namespace VatsysLogger.Core
     /// an online-controller entry with that callsign track the aircraft, and vatSys deletes the
     /// entry after 60 s without a position and releases its aircraft; <c>#TM ...:FP:</c>, which
     /// vatSys shows as a message from itself; the other <c>#PC</c> kinds, which vatSys ignores
-    /// or which open voice lines; queries, answers, text and session packets.
+    /// or which open voice lines; queries, answers and session packets; text messages, which
+    /// vatSys sends again (<see cref="PlaybackMessage"/>).
     /// </summary>
     internal sealed class SentPacket
     {
