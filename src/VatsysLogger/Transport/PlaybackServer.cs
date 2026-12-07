@@ -56,10 +56,11 @@ namespace VatsysLogger.Transport
         private readonly object _clockGate = new object();
         private readonly Stopwatch _wall = Stopwatch.StartNew();
 
-        /// <summary>Guards <see cref="_operations"/> and <see cref="_finished"/>.</summary>
+        /// <summary>Guards <see cref="_operations"/>, <see cref="_finished"/> and <see cref="_messages"/>.</summary>
         private readonly object _operationsGate = new object();
         private readonly List<RepeatedOperation> _operations = new List<RepeatedOperation>();
         private readonly List<RepeatedOperation> _finished = new List<RepeatedOperation>();
+        private readonly List<PlaybackMessage> _messages = new List<PlaybackMessage>();
         private PlaybackClock _clock;
         private Thread _thread;
         private TcpClient _client;
@@ -143,6 +144,15 @@ namespace VatsysLogger.Transport
         }
 
         /// <summary>
+        /// Takes the text messages vatSys shows by a call that became due since the last call, in
+        /// recorded order, under the same conditions as <see cref="TakeOperations"/>. Any thread.
+        /// </summary>
+        public IReadOnlyList<PlaybackMessage> TakeMessages()
+        {
+            return Take(_messages);
+        }
+
+        /// <summary>
         /// Reports operations taken with <see cref="TakeOperations"/> as finished: done, dropped,
         /// superseded or cleared. The session gets them at the server thread's next tick and
         /// releases what it held back for them. Any thread.
@@ -215,6 +225,7 @@ namespace VatsysLogger.Transport
 
                         client.Close();
                         Take(_operations);
+                        Take(_messages);
 
                         // A new connection waits for Start again. A refused or never-completed
                         // login does not cancel a Start the controller pressed before connecting.
@@ -301,6 +312,10 @@ namespace VatsysLogger.Transport
                 session.Finished(Take(_finished));
                 Send(stream, session.AdvanceTo(RunningPosition(), out var operations));
                 SetState(session.IsFinished ? PlaybackServerState.Finished : PlaybackServerState.Playing);
+                lock (_operationsGate)
+                {
+                    _messages.AddRange(session.TakeMessages());
+                }
 
                 // The operations are handed out once vatSys has read the packets before them.
                 if (operations.Count > 0)
@@ -336,13 +351,13 @@ namespace VatsysLogger.Transport
             });
         }
 
-        /// <summary>Empties <see cref="_operations"/> or <see cref="_finished"/> and gives what it held.</summary>
-        private IReadOnlyList<RepeatedOperation> Take(List<RepeatedOperation> operations)
+        /// <summary>Empties <see cref="_operations"/>, <see cref="_finished"/> or <see cref="_messages"/> and gives what it held.</summary>
+        private IReadOnlyList<T> Take<T>(List<T> held)
         {
             lock (_operationsGate)
             {
-                var taken = operations.ToArray();
-                operations.Clear();
+                var taken = held.ToArray();
+                held.Clear();
                 return taken;
             }
         }

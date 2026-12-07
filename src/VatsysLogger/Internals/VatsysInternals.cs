@@ -102,6 +102,14 @@ namespace VatsysLogger.Internals
         /// </summary>
         internal static readonly InternalTarget<PlaybackSpeedPatch> PlaybackSpeed = Target("Playback faster than 1x", PlaybackSpeedPatch.Apply);
 
+        /// <summary>
+        /// Showing the recorded controller's own text messages and the text received on radio
+        /// frequencies during playback, see <see cref="PlaybackMessageDisplay"/>. When this is
+        /// missing playback shows only the messages vatSys takes from a packet.
+        /// </summary>
+        internal static readonly InternalTarget<Action<PlaybackMessage>> SendMessage =
+            Target("Text messages in playback", PlaybackMessageDisplay.Resolve);
+
         internal static void Report(string message)
         {
             try

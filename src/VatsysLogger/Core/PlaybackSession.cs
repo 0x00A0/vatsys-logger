@@ -10,7 +10,8 @@ namespace VatsysLogger.Core
     /// <summary>
     /// One playback of a recording to one client. The caller hands in the packets the client
     /// sends and advances the playback clock; the session gives back, in order, the packets to
-    /// send to the client and the recorded controller's repeated operations. Packets carry no
+    /// send to the client, the recorded controller's repeated operations and the text messages
+    /// vatSys shows by a call (<see cref="TakeMessages"/>). Packets carry no
     /// line terminator. The clock is playback time since the first record, not wall time.
     /// <para>
     /// A hand off is only done in vatSys when the driver gets to it, which can be after the
@@ -34,6 +35,7 @@ namespace VatsysLogger.Core
         private readonly Dictionary<string, string> _flightPlans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<PendingHandOff> _pendingHandOffs = new List<PendingHandOff>();
         private readonly List<string> _released = new List<string>();
+        private readonly List<PlaybackMessage> _messages = new List<PlaybackMessage>();
         private int _next;
 
         /// <param name="serverAddress">The address the client connected to, given in answer to its IP query.</param>
@@ -118,6 +120,13 @@ namespace VatsysLogger.Core
             for (; _next < _recording.Count && _recording[_next].Time <= position; _next++)
             {
                 var packet = _recording[_next].Packet;
+                var message = PlaybackMessage.Read(packet, _recordedController);
+                if (message != null)
+                {
+                    _messages.Add(message);
+                    continue;
+                }
+
                 if (_recording[_next].Direction == PacketDirection.Sent)
                 {
                     var sent = SentPacket.Read(packet, _recordedController);
@@ -168,6 +177,17 @@ namespace VatsysLogger.Core
             }
 
             return due;
+        }
+
+        /// <summary>
+        /// Takes the text messages (<see cref="PlaybackMessage"/>) whose record became due since
+        /// the last call, in recorded order. The caller has vatSys show them.
+        /// </summary>
+        public IReadOnlyList<PlaybackMessage> TakeMessages()
+        {
+            var taken = _messages.ToArray();
+            _messages.Clear();
+            return taken;
         }
 
         /// <summary>

@@ -216,5 +216,26 @@ namespace VatsysLogger.Tests
                 Advance(session, clock.PositionAt(S(1010))));
         }
 
+
+        [Fact]
+        public void Sent_text_messages_and_text_received_on_frequencies_come_out_as_messages_and_not_as_packets()
+        {
+            var session = LoggedIn(
+                LoginRecord +
+                "[2026-12-06 12:00:01.000 TX]\r\n#TMZZZZ_APP:TST123:HELLO\r\n" +
+                "[2026-12-06 12:00:02.000 RX]\r\n#TMTST123:ZZZZ_APP:HI\r\n" +
+                "[2026-12-06 12:00:03.000 TX]\r\n#TMZZZZ_APP:FP:TST123 GET\r\n" +
+                "[2026-12-06 12:00:04.000 RX]\r\n#TMTST123:@28300:ROGER\r\n");
+
+            Assert.Equal(new[] { "#TMTST123:ZZZZ_APP:HI" }, Advance(session, S(5)));
+
+            var messages = session.TakeMessages();
+            Assert.Equal(2, messages.Count);
+            Assert.Equal("TST123", messages[0].To);
+            Assert.Equal("HELLO", messages[0].Text);
+            Assert.Equal("TST123", messages[1].From);
+            Assert.Equal("ROGER", messages[1].Text);
+            Assert.Empty(session.TakeMessages());
+        }
     }
 }
