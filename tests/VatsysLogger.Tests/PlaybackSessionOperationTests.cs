@@ -179,5 +179,71 @@ namespace VatsysLogger.Tests
             Assert.Empty(session.AdvanceTo(S(6), out var fifth));
             Assert.Equal(new[] { "Drop TST123" }, Describe(fifth));
         }
+
+        private const string HandOffAndAccept =
+            LoginRecord +
+            "[2026-12-06 12:00:01.000 RX]\r\n" +
+            "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0\r\n" +
+            "[2026-12-06 12:00:01.500 RX]\r\n" +
+            "$HAZZZZ_CTR:ZZZZ_APP:TST123\r\n" +
+            "[2026-12-06 12:00:02.000 TX]\r\n" +
+            "$HOZZZZ_APP:ZZZZ_CTR:TST123\r\n" +
+            "[2026-12-06 12:00:03.000 RX]\r\n" +
+            "$HAZZZZ_CTR:ZZZZ_APP:TST123\r\n" +
+            "[2026-12-06 12:00:03.000 RX]\r\n" +
+            "$CQZZZZ_CTR:@94835:HT:TST123:ZZZZ_APP\r\n" +
+            "[2026-12-06 12:00:04.000 RX]\r\n" +
+            "#TMZZZZ_CTR:ZZZZ_APP:Thanks\r\n" +
+            "[2026-12-06 12:00:04.000 RX]\r\n" +
+            "$HAZZZZ_CTR:ZZZZ_APP:TST456\r\n" +
+            "[2026-12-06 12:00:04.000 RX]\r\n" +
+            "$HAZZZZ_FSS:ZZZZ_APP:TST123\r\n";
+
+        [Fact]
+        public void The_targets_acceptance_of_a_hand_off_is_held_back_until_the_hand_off_is_finished()
+        {
+            var session = LoggedIn(HandOffAndAccept);
+            Assert.Equal(
+                new[] { "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0", "$HAZZZZ_CTR:ZZZZ_APP:TST123" },
+                Advance(session, S(1.5)));
+            Assert.Empty(session.AdvanceTo(S(2), out var handOff));
+
+            Assert.Equal(
+                new[] { "#TMZZZZ_CTR:ZZZZ_APP:Thanks", "$HAZZZZ_CTR:ZZZZ_APP:TST456", "$HAZZZZ_FSS:ZZZZ_APP:TST123" },
+                Advance(session, S(4)));
+            Assert.Empty(Advance(session, S(5)));
+
+            session.Finished(handOff);
+
+            Assert.Equal(
+                new[] { "$HAZZZZ_CTR:ZZZZ_APP:TST123", "$CQZZZZ_CTR:@94835:HT:TST123:ZZZZ_APP" },
+                Advance(session, S(5)));
+            Assert.Empty(Advance(session, S(6)));
+        }
+
+        [Fact]
+        public void The_acceptance_inside_a_fast_forwarded_start_waits_for_the_hand_off_it_answers()
+        {
+            var session = LoggedIn(HandOffAndAccept);
+
+            Assert.Equal(
+                new[]
+                {
+                    "@N:TST123:1200:1:30.00000:120.00000:5000:250:0:0",
+                    "$HAZZZZ_CTR:ZZZZ_APP:TST123",
+                    "#TMZZZZ_CTR:ZZZZ_APP:Thanks",
+                    "$HAZZZZ_CTR:ZZZZ_APP:TST456",
+                    "$HAZZZZ_FSS:ZZZZ_APP:TST123",
+                },
+                session.AdvanceTo(S(4), out var operations));
+
+            session.Finished(Array.Empty<RepeatedOperation>());
+            Assert.Empty(Advance(session, S(4)));
+
+            session.Finished(operations);
+            Assert.Equal(
+                new[] { "$HAZZZZ_CTR:ZZZZ_APP:TST123", "$CQZZZZ_CTR:@94835:HT:TST123:ZZZZ_APP" },
+                Advance(session, S(4)));
+        }
     }
 }

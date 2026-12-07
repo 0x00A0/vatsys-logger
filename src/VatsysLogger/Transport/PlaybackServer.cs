@@ -55,6 +55,11 @@ namespace VatsysLogger.Transport
         /// <summary>Guards <see cref="_clock"/>; the wall time read inside it comes from <see cref="_wall"/>.</summary>
         private readonly object _clockGate = new object();
         private readonly Stopwatch _wall = Stopwatch.StartNew();
+
+        /// <summary>Guards <see cref="_operations"/> and <see cref="_finished"/>.</summary>
+        private readonly object _operationsGate = new object();
+        private readonly List<RepeatedOperation> _operations = new List<RepeatedOperation>();
+        private readonly List<RepeatedOperation> _finished = new List<RepeatedOperation>();
         private PlaybackClock _clock;
         private Thread _thread;
         private TcpClient _client;
@@ -127,6 +132,29 @@ namespace VatsysLogger.Transport
         /// </summary>
         public bool JumpTo(TimeSpan position) => OnClock((clock, wall) => clock.JumpTo(position, wall));
 
+        /// <summary>
+        /// Takes the repeated operations that became due since the last call, in recorded order.
+        /// They come only while a logged-in client plays, each after the packets recorded before
+        /// it were sent; those not taken when its connection ends are dropped. Any thread.
+        /// </summary>
+        public IReadOnlyList<RepeatedOperation> TakeOperations()
+        {
+            return Take(_operations);
+        }
+
+        /// <summary>
+        /// Reports operations taken with <see cref="TakeOperations"/> as finished: done, dropped,
+        /// superseded or cleared. The session gets them at the server thread's next tick and
+        /// releases what it held back for them. Any thread.
+        /// </summary>
+        public void Finished(IReadOnlyList<RepeatedOperation> operations)
+        {
+            lock (_operationsGate)
+            {
+                _finished.AddRange(operations);
+            }
+        }
+
         /// <summary>Disconnects the client, if any, and stops listening.</summary>
         public void Dispose()
         {
@@ -186,6 +214,7 @@ namespace VatsysLogger.Transport
                         }
 
                         client.Close();
+                        Take(_operations);
 
                         // A new connection waits for Start again. A refused or never-completed
                         // login does not cancel a Start the controller pressed before connecting.
@@ -267,8 +296,18 @@ namespace VatsysLogger.Transport
                     continue;
                 }
 
-                Send(stream, session.AdvanceTo(RunningPosition(), out _));
+                session.Finished(Take(_finished));
+                Send(stream, session.AdvanceTo(RunningPosition(), out var operations));
                 SetState(session.IsFinished ? PlaybackServerState.Finished : PlaybackServerState.Playing);
+
+                // After the state: whoever takes an operation sees the server playing.
+                if (operations.Count > 0)
+                {
+                    lock (_operationsGate)
+                    {
+                        _operations.AddRange(operations);
+                    }
+                }
             }
         }
 
@@ -288,6 +327,17 @@ namespace VatsysLogger.Transport
                 change(clock, wall);
                 return true;
             });
+        }
+
+        /// <summary>Empties <see cref="_operations"/> or <see cref="_finished"/> and gives what it held.</summary>
+        private IReadOnlyList<RepeatedOperation> Take(List<RepeatedOperation> operations)
+        {
+            lock (_operationsGate)
+            {
+                var taken = operations.ToArray();
+                operations.Clear();
+                return taken;
+            }
         }
 
         /// <summary>The playback position, starting the clock if it is not running yet.</summary>

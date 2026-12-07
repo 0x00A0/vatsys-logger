@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -48,6 +49,10 @@ namespace VatsysLogger
         private readonly PositionBar _bar;
         private readonly TextLabel _status;
         private readonly Timer _positionTimer;
+
+        /// <summary>Wall time for the repeated-operation driver.</summary>
+        private readonly Stopwatch _driverWall = Stopwatch.StartNew();
+        private readonly RepeatedOperationDriver _driver;
 
         private PlaybackServer _server;
         private Action _restoreEntry;
@@ -104,13 +109,17 @@ namespace VatsysLogger
             _forward.Click += (s, e) => Guard(Forward);
             _bar.PositionClicked += position => Guard(() => JumpTo(position));
 
+            _driver = new RepeatedOperationDriver(new VatsysFdrControl(IsOnPlayback));
+
             // The clock runs on the server thread; the window reads its position a few times a second.
-            // The same tick finds a connect window that vatSys creates after a recording was selected.
+            // The same tick finds a connect window that vatSys creates after a recording was selected,
+            // and performs the repeated operations on the GUI thread.
             _positionTimer = new Timer { Interval = 250 };
             _positionTimer.Tick += (s, e) => Guard(() =>
             {
                 ShowPosition();
                 _connectWindowLock?.Refresh();
+                DriveOperations();
             });
             _positionTimer.Start();
 
@@ -286,6 +295,57 @@ namespace VatsysLogger
             _server.JumpTo(position);
         }
 
+        /// <summary>
+        /// Performs the recorded controller's operations that became due. They are driven only
+        /// while vatSys is connected to this playback server and its client plays; at any other
+        /// time they are dropped, so nothing is ever done on another connection. Every operation
+        /// taken is reported back to the server once it is finished, dropped ones included, so
+        /// the server holds nothing back for it any longer.
+        /// </summary>
+        private void DriveOperations()
+        {
+            if (_server == null)
+            {
+                return;
+            }
+
+            // One take is one batch: what became due together since the last tick.
+            _driver.Add(_server.TakeOperations());
+            if (IsOnPlayback())
+            {
+                _driver.Tick(_driverWall.Elapsed);
+            }
+            else
+            {
+                _driver.Clear();
+            }
+
+            _server.Finished(_driver.TakeFinished());
+        }
+
+        /// <summary>
+        /// Whether vatSys is on a playback connection: the playback server has a logged-in client
+        /// that plays, and vatSys is connected to the playback address while Playback is offered.
+        /// </summary>
+        private bool IsOnPlayback()
+        {
+            var state = _server?.State;
+            if (state != PlaybackServerState.Playing && state != PlaybackServerState.Finished)
+            {
+                return false;
+            }
+
+            try
+            {
+                return Network.IsConnected && PlaybackServerEndpoint.IsPlaybackConnection(Network.ServerIP, _offering);
+            }
+            catch (Exception)
+            {
+                // vatSys has no network yet.
+                return false;
+            }
+        }
+
         /// <summary>Moves the bar and the current recorded time to the playback position.</summary>
         private void ShowPosition()
         {
@@ -368,6 +428,7 @@ namespace VatsysLogger
         {
             _connectWindowLock?.Dispose();
             _connectWindowLock = null;
+            _driver.Clear();
             _server?.Dispose();
             _server = null;
             _offering = false;
