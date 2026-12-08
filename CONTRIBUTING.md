@@ -27,8 +27,8 @@ Where the code and this document disagree, this document wins and the code gets 
 
 vatSys Logger keeps the packets a controller's vatSys exchanged with the network as a recording, and plays a recording back inside vatSys as the recorded controller saw it. The terms used here are defined in [GLOSSARY.md](GLOSSARY.md).
 
-- **On the live network the plugin only records.** It reads the packets vatSys sends and receives. It never sends a packet, never changes one and never delays one.
-- **Playback happens only on the playback server.** The playback server runs inside the plugin on the controller's own machine. A repeated operation is performed only while vatSys is connected to it. If vatSys is connected to anything else, playback does nothing.
+- **On the live network the plugin only records.** It reads the packets vatSys sends and receives, and the voice frames on the controller's radio frequencies. It never sends a packet or a voice frame, never changes one and never delays one.
+- **Playback happens only on the playback server.** The playback server runs inside the plugin on the controller's own machine. A repeated operation is performed only while vatSys is connected to it. If vatSys is connected to anything else, playback does nothing. Playback never selects a radio frequency in vatSys and never connects to the voice network.
 - **Credentials never reach disk or the playback server.** The password or token in a login packet is replaced before the packet is stored. The playback login uses a fixed placeholder password, and the controller's saved login is put back afterwards.
 - **A recording is played back as recorded.** Values are passed to vatSys exactly as they appear in the recording. Nothing is converted, corrected or invented. Details that vatSys decides for itself may differ from the original session, and the README says so.
 - **Only vatSys Logger's own recordings are supported.** Files written by other clients are not an input format.
@@ -47,7 +47,7 @@ A bug report includes:
 - A screenshot when a plugin window or the connect window is involved.
 - The relevant part of the vatSys error list when vatSys reported an error or crashed.
 
-Do not attach a recording to a public issue. A recording holds the callsigns, names and network IDs of everyone who was in range. If a few packets are needed to show the problem, rewrite them with invented callsigns and names first.
+Do not attach a recording or its audio to a public issue. A recording holds the callsigns, names and network IDs of everyone who was in range, and audio holds their voices. If a few packets are needed to show the problem, rewrite them with invented callsigns and names first.
 
 A feature request includes:
 
@@ -131,7 +131,7 @@ Before opening a pull request, check for yourself:
 - [ ] Changes to runtime behaviour in vatSys were verified in vatSys, and the pull request describes what was checked.
 - [ ] Nothing new is sent on the live network. See [section 1](#1-product-principles).
 - [ ] New or changed access to vatSys internals follows [section 8](#8-rules-for-reaching-vatsys-internals).
-- [ ] No real recording, callsign, name, network ID, password or token is in the code, the tests or the pull request text.
+- [ ] No real recording, audio, callsign, name, network ID, password or token is in the code, the tests or the pull request text.
 - [ ] The documentation is updated.
 
 Size: a reviewer should be able to read a pull request within half an hour. That is usually no more than four hundred changed lines. Split anything larger.
@@ -152,8 +152,8 @@ The code has four layers, one folder each under `src/VatsysLogger/`. Dependencie
 |---|---|---|
 | `Core` (pure logic) | The recording format, the playback clock and session, recognising repeated operations, the step-by-step driver for them | The .NET base library only |
 | `Transport` | The TCP listener of the playback server | `Core`, .NET sockets |
-| `Adapter` | The plugin entry class, windows and controls, file reading and writing, calls to the public vatSys plugin API | `Core`, `Transport`, public vatSys types, WinForms |
-| `Internals` | Access to non-public vatSys members | Everything above, non-public vatSys members |
+| `Adapter` | The plugin entry class, windows and controls, file reading and writing, calls to the public vatSys plugin API | `Core`, `Transport`, public vatSys types, public types of the audio libraries vatSys ships (the AFV library and NAudio), WinForms |
+| `Internals` | Access to non-public members of vatSys and of the libraries it ships | Everything above, those non-public members |
 
 - `Core` does not reference vatSys or WinForms, does not read files, does not open sockets and does not read the system clock. The outer layers pass all of that in. This lets it run in ordinary unit tests on any system.
 - `Transport` does not reference vatSys either, so the listener can be tested with a plain socket client.
@@ -166,7 +166,7 @@ The code has four layers, one folder each under `src/VatsysLogger/`. Dependencie
 
 ## 8. Rules for reaching vatSys internals
 
-An unhandled exception inside vatSys ends the process. A crash while a controller is on position is the most expensive failure this project can cause, so the rules for touching vatSys internals are stricter than the rest.
+An unhandled exception inside vatSys ends the process. A crash while a controller is on position is the most expensive failure this project can cause, so the rules for touching vatSys internals are stricter than the rest. In this section vatSys means `vatSys.exe` and the libraries shipped with it.
 
 **Order of preference.** If an earlier option can do the job, do not use a later one:
 
@@ -178,8 +178,8 @@ A patch is the last resort. It is used only where vatSys gives a plugin no point
 
 A patch is a target like any other and follows the rules below. In addition, a patch:
 
-- changes the arguments or the result of a vatSys method, adds to what it did, or skips the call. It never rewrites the body;
-- does nothing unless vatSys is on a playback connection;
+- reads or changes the arguments or the result of a vatSys method, adds to what it did, or skips the call. It never rewrites the body;
+- does nothing unless vatSys is on a playback connection. The one exception is a patch that only reads: it changes no argument and no result and skips nothing. Such a patch may run on a live connection;
 - catches every exception in the code it adds.
 
 **All reflection lives in one folder**, `Internals/`. No file outside it names a non-public vatSys member. Each thing the plugin needs from inside vatSys is one target, declared in `Internals/VatsysInternals.cs`. The other files in the folder hold the lookups and the operations behind a target.
@@ -220,13 +220,15 @@ A patch is a target like any other and follows the rules below. In addition, a p
 ## 10. Testing
 
 - **Changed behaviour has tests.** A new feature has tests that prove it works as specified. A bug fix has a test that proves the bug is gone.
-- **Tests go in at two seams**, both in `Core`:
+- **Tests go in at these seams**, all in `Core`:
   - **The recording format.** Records in, file text out, and back.
   - **The playback session.** A recording, a time the test advances and the packets vatSys sent go in. The ordered packets for vatSys and the repeated operations come out.
+  - **The audio file format.** Voice frames in, file text out, and back.
+  - **The audio schedule.** Voice frames, a playback position the test advances, the speed and the Play audio option go in. The voice frames to hand over come out.
 - The TCP listener has one loopback test that proves the wiring. The driver for repeated operations is tested against a fake source of flight data.
 - **Tests check behaviour, not implementation.** Give input through the public entry point and look at the output. Do not assert how things are called internally. A refactor should not turn tests red.
 - **Tests are deterministic.** No network beyond the loopback address on a port the system picks, no files from the local machine, no dependence on the current time or on execution order.
-- **Fixtures are synthetic.** Every packet in a test is written by hand with invented callsigns, names and network IDs. No part of a real recording is used, however small.
+- **Fixtures are synthetic.** Every packet in a test is written by hand with invented callsigns, names and network IDs. No part of a real recording is used, however small. A voice frame in a test carries made-up bytes, never real voice.
 - **Cover the edges.** Truncated records, files that are not recordings, times that cross midnight, timestamps out of order and packets that match no rule are all common.
 - **A test name states the scenario and the expectation.** Reading the name tells you which rule broke.
 - **The adapter and the internals module** are verified by hand in a real vatSys. Write what was verified in the pull request.
@@ -254,13 +256,13 @@ Dependencies:
 - A new third-party dependency needs a pull request that explains why it is needed, what its license is and whether it is maintained. Do not add a dependency for something a few dozen lines of code can do.
 - The license of a dependency that is distributed with the plugin is added to `THIRD-PARTY-NOTICES.txt`.
 - Dependency versions are pinned. No floating versions. Upgrading a dependency is its own pull request.
-- vatSys assemblies are referenced at compile time only, through the `VatSysDir` build property. They are not distributed with the plugin and not committed to the repository.
+- vatSys assemblies are referenced at compile time only, through the `VatSysDir` build property. This includes the audio libraries vatSys ships. They are not distributed with the plugin and not committed to the repository.
 
 Data:
 
-- A recording file is untrusted input. A file that is truncated, malformed or not a recording produces a notice and never a crash.
+- A recording file is untrusted input, and so is an audio file. A file that is truncated, malformed or not what it claims to be produces a notice and never a crash.
 - A change to the recording format keeps older recordings readable, or is marked as incompatible and explained in the pull request.
-- Real recordings and network logs never enter the repository. This covers source files, tests, documents, issues and pull requests.
+- Real recordings, real audio and network logs never enter the repository. This covers source files, tests, documents, issues and pull requests.
 
 Code provenance:
 
@@ -275,6 +277,7 @@ Code provenance:
 - No telemetry, no automatic updates, no remote switches.
 - Passwords, logon codes and tokens are never written into code, tests, recordings or error reports. A login packet is stored with its credential replaced.
 - A recording holds personal data of other people: callsigns, real names and network IDs. It stays on the controller's machine. The plugin never sends it anywhere, and the README tells the controller what a recording contains before they share one.
+- Audio holds the voices of other people: everyone who spoke on the recorded controller's radio frequencies. It is personal data like a recording and is treated the same way. Audio is kept only after the controller turned it on and agreed to the privacy policy.
 - The plugin does not execute code read from the network or from a recording.
 - Report a security or privacy problem through GitHub's private vulnerability reporting, or contact the repository owner privately. Do not open a public issue.
 
@@ -286,7 +289,7 @@ You may use AI to help write code and documentation. The person who submits a ch
 - Code written by AI needs tests and needs verification in vatSys, like any other code.
 - AI tools tend to invent internal vatSys member names and packet formats. Check both against the real assembly and against packets vatSys really sends before submitting.
 - AI tools tend to write the same logic twice. Read the change for duplication before submitting.
-- Do not give a real recording to an AI tool that sends data to a service outside your machine.
+- Do not give a real recording or real audio to an AI tool that sends data to a service outside your machine.
 - Do not let AI generate bulk changes that you have not read one by one.
 - AI tool configuration, prompts and memory files stay on your machine and are not committed.
 
