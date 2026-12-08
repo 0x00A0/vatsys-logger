@@ -92,7 +92,10 @@ namespace VatsysLogger
             {
                 var on = ((ToolStripMenuItem)sender).Checked;
                 _recorder.Enabled = on;
-                _settingsFile.Save(new PluginSettings { RecordConnections = on });
+                // Read first: the file holds other settings that must stay as they are.
+                var settings = _settingsFile.Load();
+                settings.RecordConnections = on;
+                _settingsFile.Save(settings);
             }
             catch (Exception ex)
             {
