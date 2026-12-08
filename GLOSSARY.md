@@ -27,3 +27,15 @@ _Avoid_: LocalHost, mock server, local server
 **Repeated operation**:
 Something the recorded controller did to an aircraft that playback performs again inside vatSys, because feeding the packet back is not enough to show it.
 _Avoid_: action replay, injected command
+
+**Voice frame**:
+One short piece of voice as the voice network carries it, with the callsign that spoke and the frequency it was on.
+_Avoid_: audio packet, sample, chunk
+
+**Transmission**:
+The voice frames one callsign spoke on one frequency without a break.
+_Avoid_: call, message
+
+**Audio**:
+The voice frames heard and spoken on the recorded controller's radio frequencies during one recording, each with the time it was seen.
+_Avoid_: voice recording, tape, sound
