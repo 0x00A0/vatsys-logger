@@ -20,9 +20,14 @@ namespace VatsysLogger.Core
         /// <summary>The text of one record, ending with a line terminator.</summary>
         public static string Write(RecordedPacket packet)
         {
-            var direction = packet.Direction == PacketDirection.Sent ? "TX" : "RX";
-            return "[" + packet.Time.ToString(TimeFormat, CultureInfo.InvariantCulture) + " " + direction + "]"
-                + NewLine + packet.Packet + NewLine;
+            return WriteHeader(packet.Time, packet.Direction) + NewLine + packet.Packet + NewLine;
+        }
+
+        /// <summary>The header <c>[yyyy-MM-dd HH:mm:ss.fff TX|RX]</c>. An audio file uses the same one.</summary>
+        public static string WriteHeader(DateTime time, PacketDirection direction)
+        {
+            return "[" + time.ToString(TimeFormat, CultureInfo.InvariantCulture) + " "
+                + (direction == PacketDirection.Sent ? "TX" : "RX") + "]";
         }
 
         /// <summary>
@@ -120,13 +125,16 @@ namespace VatsysLogger.Core
             return name;
         }
 
-        private static bool TryReadHeader(string header, out DateTime time, out PacketDirection direction)
+        /// <summary>The number of characters in a header.</summary>
+        public const int HeaderLength = 28;
+
+        public static bool TryReadHeader(string header, out DateTime time, out PacketDirection direction)
         {
             time = default;
             direction = default;
 
             // "[" + time + " " + "TX" + "]"
-            if (header.Length != TimeFormat.Length + 5 || header[0] != '[' || header[header.Length - 1] != ']'
+            if (header.Length != HeaderLength || header[0] != '[' || header[header.Length - 1] != ']'
                 || header[TimeFormat.Length + 1] != ' ')
             {
                 return false;
