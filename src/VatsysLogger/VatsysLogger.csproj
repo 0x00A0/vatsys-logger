@@ -35,6 +35,19 @@
       <HintPath>$(VatSysDir)\bin\GeoVR.Shared.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- What vatSys itself plays and decodes sound with: used to play a recording's audio. -->
+    <Reference Include="NAudio.Core">
+      <HintPath>$(VatSysDir)\bin\NAudio.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="NAudio.Wasapi">
+      <HintPath>$(VatSysDir)\bin\NAudio.Wasapi.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Concentus">
+      <HintPath>$(VatSysDir)\bin\Concentus.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="System.ComponentModel.Composition" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
