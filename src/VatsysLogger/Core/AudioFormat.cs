@@ -10,10 +10,12 @@ using System.Text;
 namespace VatsysLogger.Core
 {
     /// <summary>
-    /// The audio file layout. The first line names the file and its format version. Each line
-    /// after it is one voice frame: the header a recording uses, then the callsign, the sequence
-    /// counter, 1 or 0 for the last frame of a transmission, the frequencies as
-    /// <c>hertz:distance ratio</c> joined by commas, and the voice in Base64, with a space between.
+    /// The audio file layout. The first line names the file and its format version. After it,
+    /// each transmission starts with a line that holds what its voice frames share: the header a
+    /// recording uses, then the callsign, the sequence counter of the first frame and the
+    /// frequencies as <c>hertz:distance ratio</c> joined by commas. Each line below it is one
+    /// voice frame: the milliseconds since the transmission's line and the voice in Base64, then
+    /// <c>1</c> when it is the last frame of the transmission. Fields have a space between.
     /// </summary>
     internal static class AudioFormat
     {
@@ -23,24 +25,81 @@ namespace VatsysLogger.Core
         private const string NewLine = "\r\n";
         private const string Extension = ".audio";
         private const string RecordingExtension = ".txt";
-        private const int FieldCount = 5;
+        private const string LastFrameMark = "1";
 
-        /// <summary>The text of one voice frame, ending with a line terminator.</summary>
-        public static string Write(VoiceFrame frame)
+        /// <summary>
+        /// Writes the voice frames of one audio file, in the order given. A frame that does not
+        /// carry on from the one before it starts a new transmission line.
+        /// </summary>
+        public sealed class Writer
         {
-            var line = new StringBuilder(RecordingFormat.WriteHeader(frame.Time, frame.Direction));
-            line.Append(' ').Append(SafeCallsign(frame.Callsign));
-            line.Append(' ').Append(frame.SequenceCounter.ToString(CultureInfo.InvariantCulture));
-            line.Append(' ').Append(frame.IsLast ? '1' : '0');
-            for (var i = 0; i < frame.Frequencies.Count; i++)
+            private VoiceFrame _first;
+            private VoiceFrame _previous;
+
+            /// <summary>The text of one voice frame, ending with a line terminator.</summary>
+            public string Write(VoiceFrame frame)
             {
-                line.Append(i == 0 ? ' ' : ',');
-                line.Append(frame.Frequencies[i].Hertz.ToString(CultureInfo.InvariantCulture));
-                line.Append(':');
-                line.Append(frame.Frequencies[i].DistanceRatio.ToString("R", CultureInfo.InvariantCulture));
+                var text = new StringBuilder();
+                if (!CarriesOn(frame))
+                {
+                    _first = frame;
+                    text.Append(RecordingFormat.WriteHeader(frame.Time, frame.Direction));
+                    text.Append(' ').Append(SafeCallsign(frame.Callsign));
+                    text.Append(' ').Append(frame.SequenceCounter.ToString(CultureInfo.InvariantCulture));
+                    for (var i = 0; i < frame.Frequencies.Count; i++)
+                    {
+                        text.Append(i == 0 ? ' ' : ',');
+                        text.Append(frame.Frequencies[i].Hertz.ToString(CultureInfo.InvariantCulture));
+                        text.Append(':');
+                        text.Append(frame.Frequencies[i].DistanceRatio.ToString("R", CultureInfo.InvariantCulture));
+                    }
+
+                    text.Append(NewLine);
+                }
+
+                _previous = frame;
+                text.Append(Milliseconds(frame.Time - _first.Time).ToString(CultureInfo.InvariantCulture));
+                text.Append(' ').Append(Convert.ToBase64String(frame.Opus));
+                if (frame.IsLast)
+                {
+                    text.Append(' ').Append(LastFrameMark);
+                }
+
+                return text.Append(NewLine).ToString();
             }
 
-            return line.Append(' ').Append(Convert.ToBase64String(frame.Opus)).Append(NewLine).ToString();
+            /// <summary>
+            /// True when the frame is the next one of the transmission being written: the same
+            /// speaker on the same frequencies, with the next sequence counter.
+            /// </summary>
+            private bool CarriesOn(VoiceFrame frame)
+            {
+                if (_previous == null || _previous.IsLast
+                    || frame.Direction != _previous.Direction
+                    || SafeCallsign(frame.Callsign) != SafeCallsign(_previous.Callsign)
+                    || frame.SequenceCounter != unchecked(_previous.SequenceCounter + 1)
+                    || frame.SequenceCounter == 0
+                    || frame.Time < _first.Time
+                    || frame.Frequencies.Count != _previous.Frequencies.Count)
+                {
+                    return false;
+                }
+
+                for (var i = 0; i < frame.Frequencies.Count; i++)
+                {
+                    if (frame.Frequencies[i].Hertz != _previous.Frequencies[i].Hertz)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            private static long Milliseconds(TimeSpan span)
+            {
+                return span.Ticks / TimeSpan.TicksPerMillisecond;
+            }
         }
 
         /// <summary>
@@ -61,11 +120,24 @@ namespace VatsysLogger.Core
             }
 
             var result = new List<VoiceFrame>();
+            Transmission transmission = null;
             for (var i = 1; i < completeLines; i++)
             {
-                if (TryReadFrame(lines[i].TrimEnd('\r'), out var frame))
+                var line = lines[i].TrimEnd('\r');
+                if (line.StartsWith("[", StringComparison.Ordinal))
                 {
-                    result.Add(frame);
+                    // A transmission line that cannot be read takes its frames with it.
+                    transmission = TryReadTransmission(line, out var started) ? started : null;
+                }
+                else if (transmission != null)
+                {
+                    if (TryReadFrame(line, transmission, out var frame))
+                    {
+                        result.Add(frame);
+                    }
+
+                    // A line that is not a voice frame still stood where one was.
+                    transmission.NextSequenceCounter = unchecked(transmission.NextSequenceCounter + 1);
                 }
             }
 
@@ -102,9 +174,9 @@ namespace VatsysLogger.Core
             return new string(safe);
         }
 
-        private static bool TryReadFrame(string line, out VoiceFrame frame)
+        private static bool TryReadTransmission(string line, out Transmission transmission)
         {
-            frame = null;
+            transmission = null;
             if (line.Length <= RecordingFormat.HeaderLength
                 || !RecordingFormat.TryReadHeader(line.Substring(0, RecordingFormat.HeaderLength), out var time, out var direction))
             {
@@ -113,16 +185,39 @@ namespace VatsysLogger.Core
 
             // The header is followed by a space, so the first part is empty.
             var fields = line.Substring(RecordingFormat.HeaderLength).Split(' ');
-            if (fields.Length != FieldCount + 1 || fields[0].Length != 0 || fields[1].Length == 0
+            if (fields.Length != 4 || fields[0].Length != 0 || fields[1].Length == 0
                 || !uint.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out var sequenceCounter)
-                || (fields[3] != "0" && fields[3] != "1")
-                || !TryReadFrequencies(fields[4], out var frequencies)
-                || !TryReadBase64(fields[5], out var opus))
+                || !TryReadFrequencies(fields[3], out var frequencies))
             {
                 return false;
             }
 
-            frame = new VoiceFrame(time, direction, fields[1], sequenceCounter, fields[3] == "1", frequencies, opus);
+            transmission = new Transmission
+            {
+                Time = time,
+                Direction = direction,
+                Callsign = fields[1],
+                NextSequenceCounter = sequenceCounter,
+                Frequencies = frequencies,
+            };
+            return true;
+        }
+
+        private static bool TryReadFrame(string line, Transmission transmission, out VoiceFrame frame)
+        {
+            frame = null;
+            var fields = line.Split(' ');
+            if (fields.Length < 2 || fields.Length > 3
+                || !uint.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var milliseconds)
+                || !TryReadBase64(fields[1], out var opus)
+                || (fields.Length == 3 && fields[2] != LastFrameMark))
+            {
+                return false;
+            }
+
+            frame = new VoiceFrame(
+                transmission.Time.AddMilliseconds(milliseconds), transmission.Direction, transmission.Callsign,
+                transmission.NextSequenceCounter, fields.Length == 3, transmission.Frequencies, opus);
             return true;
         }
 
@@ -164,6 +259,16 @@ namespace VatsysLogger.Core
                 // Not Base64: the line is not a voice frame.
                 return false;
             }
+        }
+
+        /// <summary>What the voice frames below one transmission line share.</summary>
+        private sealed class Transmission
+        {
+            public DateTime Time;
+            public PacketDirection Direction;
+            public string Callsign;
+            public uint NextSequenceCounter;
+            public List<VoiceFrequency> Frequencies;
         }
     }
 }
