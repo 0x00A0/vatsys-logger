@@ -11,7 +11,8 @@ namespace VatsysLogger
 {
     /// <summary>
     /// Asks, after a connection ends, whether to keep its recording. Keep leaves the file where
-    /// it is; Discard deletes it. Closing the window without choosing keeps the file.
+    /// it is; Discard deletes it. Closing the window without choosing keeps the file. The
+    /// recording's audio file, when it has one, goes the same way.
     /// </summary>
     internal sealed class SavedRecordingWindow : BaseForm
     {
@@ -57,6 +58,12 @@ namespace VatsysLogger
             if (File.Exists(_recordingPath))
             {
                 File.Delete(_recordingPath);
+            }
+
+            var audioPath = AudioFileWriter.PathFor(_recordingPath);
+            if (File.Exists(audioPath))
+            {
+                File.Delete(audioPath);
             }
 
             Close();

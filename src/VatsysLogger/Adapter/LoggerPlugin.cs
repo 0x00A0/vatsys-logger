@@ -28,7 +28,9 @@ namespace VatsysLogger
         {
             _recorder = new ConnectionRecorder(OnRecordingSaved, () => _playbackWindow?.IsOffering == true);
 
-            _recorder.Enabled = _settingsFile.Load().RecordConnections;
+            var settings = _settingsFile.Load();
+            _recorder.Enabled = settings.RecordConnections;
+            _recorder.AudioEnabled = settings.RecordsAudio(PrivacyPolicy.CurrentVersion);
 
             try
             {
