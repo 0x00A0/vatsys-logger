@@ -28,8 +28,12 @@ namespace VatsysLogger
         private FSDSession _session;
         private LiveRecording _recording;
         private RecordingFileWriter _writer;
+        private VoiceFrameTap _voiceFrames;
+        private AudioFileWriter _audioWriter;
         private int _reported;
+        private int _audioReported;
         private volatile bool _enabled = true;
+        private volatile bool _audioEnabled;
 
         /// <param name="saved">
         /// Called on a background thread with the full path of each recording once its file is
@@ -53,11 +57,22 @@ namespace VatsysLogger
             set => _enabled = value;
         }
 
+        /// <summary>
+        /// Whether the audio of new recordings is kept. Read only at connect, like
+        /// <see cref="Enabled"/>.
+        /// </summary>
+        public bool AudioEnabled
+        {
+            get => _audioEnabled;
+            set => _audioEnabled = value;
+        }
+
         public void Start()
         {
             // Look the session up now so a missing target is reported at start, not at connect.
             VatsysInternals.MainSession.TryGet(out _);
             Network.Connected += OnConnected;
+            AFV.Connected += OnVoiceConnected;
         }
 
         private void OnConnected(object sender, EventArgs e)
@@ -107,11 +122,63 @@ namespace VatsysLogger
                                 DateTime.UtcNow, login.Item1, login.Item2, login.Item3, login.Item4));
                         }
                     }
+
+                    StartAudio();
                 }
             }
             catch (Exception ex)
             {
                 ReportOnce("Recording could not start: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Starts keeping the audio of the recording that has just started. Called with the gate
+        /// held. A failure here leaves the recording itself running.
+        /// </summary>
+        private void StartAudio()
+        {
+            try
+            {
+                // Looked up only when audio is wanted, so nothing is patched for anyone else.
+                if (!_audioEnabled || !VatsysInternals.VoiceFrames.TryGet(out var voiceFrames))
+                {
+                    return;
+                }
+
+                var recording = _writer;
+                var audio = new AudioFileWriter(() => recording.FilePath, ReportAudioOnce);
+                _audioWriter = audio;
+                _voiceFrames = voiceFrames;
+                voiceFrames.Start(audio.Enqueue);
+            }
+            catch (Exception ex)
+            {
+                ReportAudioOnce("Audio could not be recorded: " + ex.Message);
+            }
+        }
+
+        /// <summary>vatSys may have a new sound card by the time its voice client connects.</summary>
+        private void OnVoiceConnected(object sender, EventArgs e)
+        {
+            try
+            {
+                lock (_gate)
+                {
+                    _voiceFrames?.Renew();
+                }
+            }
+            catch (Exception)
+            {
+                // Nothing may travel back into vatSys.
+            }
+        }
+
+        private void ReportAudioOnce(string message)
+        {
+            if (Interlocked.Exchange(ref _audioReported, 1) == 0)
+            {
+                VatsysInternals.Report(message);
             }
         }
 
@@ -188,9 +255,26 @@ namespace VatsysLogger
             _session.RawDataReceived -= OnReceived;
             _session.NetworkDisconnected -= OnDisconnected;
             _writer.Complete();
+            StopAudio();
             _session = null;
             _recording = null;
             _writer = null;
+        }
+
+        private void StopAudio()
+        {
+            try
+            {
+                _voiceFrames?.Stop();
+            }
+            catch (Exception)
+            {
+                // The sound card is gone; there is nothing left to take the handler off.
+            }
+
+            _audioWriter?.Complete();
+            _voiceFrames = null;
+            _audioWriter = null;
         }
     }
 }
