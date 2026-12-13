@@ -20,6 +20,35 @@ namespace VatsysLogger.Core
 
         /// <summary>As the voice network gave it: 1 is a clean signal, smaller is weaker.</summary>
         public float DistanceRatio { get; }
+
+        /// <summary>
+        /// What is kept of the frequencies one voice frame was heard on: each frequency once,
+        /// with its best signal, in the order first seen. The ATIS monitor's frequency is left
+        /// out, so a frame heard only there keeps nothing.
+        /// </summary>
+        public static IReadOnlyList<VoiceFrequency> Kept(IEnumerable<VoiceFrequency> heard, uint? atisMonitorHertz)
+        {
+            var kept = new List<VoiceFrequency>();
+            foreach (var frequency in heard)
+            {
+                if (frequency.Hertz == atisMonitorHertz)
+                {
+                    continue;
+                }
+
+                var index = kept.FindIndex(k => k.Hertz == frequency.Hertz);
+                if (index < 0)
+                {
+                    kept.Add(frequency);
+                }
+                else if (frequency.DistanceRatio > kept[index].DistanceRatio)
+                {
+                    kept[index] = frequency;
+                }
+            }
+
+            return kept;
+        }
     }
 
     /// <summary>One voice frame of a recording's audio with the UTC time it was seen.</summary>

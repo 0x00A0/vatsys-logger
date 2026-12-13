@@ -137,6 +137,16 @@ namespace VatsysLogger.Internals
         internal static readonly InternalTarget<PlaybackClockPatch> PlaybackClock =
             Target("Recorded time in playback", PlaybackClockPatch.Apply);
 
+        /// <summary>
+        /// Reading the voice frames heard and spoken on the radio frequencies while recording:
+        /// a patch that only reads on the AFV library's <c>SoundcardSampleProvider.AddOpusSamples</c>
+        /// and a handler on its non-public event <c>Soundcard.RadioTxAvailable</c>, see
+        /// <see cref="VoiceFrameTap"/>. The public API tells a plugin who is speaking on which
+        /// frequency but hands out no voice. When this is missing no audio is recorded; the
+        /// recording itself is made as usual.
+        /// </summary>
+        internal static readonly InternalTarget<VoiceFrameTap> VoiceFrames = Target("Recording audio", VoiceFrameTap.Apply);
+
         internal static void Report(string message)
         {
             try
