@@ -43,6 +43,7 @@ namespace VatsysLogger
         private readonly IconButton _forward;
         private readonly ChoiceButton[] _speeds;
         private readonly ChoiceButton _suppressAlerts;
+        private readonly ChoiceButton _playAudio;
         private readonly TextLabel _file;
         private readonly TextLabel _controller;
         private readonly TextLabel _first;
@@ -64,6 +65,9 @@ namespace VatsysLogger
         private volatile bool _offering;
         private string _recordedController;
         private DateTime _recordingStart;
+        private PlaybackAudio _audio;
+        private string _audioNotice;
+        private bool _audioWanted;
 
         public PlaybackWindow()
         {
@@ -111,8 +115,8 @@ namespace VatsysLogger
             _suppressAlerts.Enabled = _effects.CanSuppressAlerts;
             _suppressAlerts.Click += (s, e) => _suppressAlerts.Selected = !_suppressAlerts.Selected;
 
-            // Playing the audio of the frequencies is not built yet; the option is shown, never selectable.
-            WindowLayout.Choice(this, m + OptionWidth + Gap, optionsY, OptionWidth, "Play audio").Enabled = false;
+            _playAudio = WindowLayout.Choice(this, m + OptionWidth + Gap, optionsY, OptionWidth, "Play audio");
+            _playAudio.Click += (s, e) => Guard(() => SelectAudio(!_playAudio.Selected));
 
             _status = WindowLayout.Text(this, m, statusY, ClientWidth - (2 * m), statusHeight);
 
@@ -130,6 +134,7 @@ namespace VatsysLogger
             _positionTimer.Tick += (s, e) => Guard(() =>
             {
                 ShowPosition();
+                CheckAudio();
                 _connectWindowLock?.Refresh();
                 DriveOperations();
             });
@@ -137,6 +142,7 @@ namespace VatsysLogger
 
             ShowDetails(null, null);
             ShowControls();
+            SelectAudio(false);
             _status.Text = "Browse for a recording.";
         }
 
@@ -216,6 +222,8 @@ namespace VatsysLogger
             }
 
             _server = server;
+            _audio = PlaybackAudio.TryStart(path, recording[0].Time, server, out _audioNotice);
+            SelectAudio(true);
             server.StateChanged += _ => MMI.InvokeOnGUI(() => Guard(ShowState));
             _restoreEntry = playback.OfferServer(PlaybackServerEndpoint.Name, PlaybackServerEndpoint.Address);
             _offering = true;
@@ -282,7 +290,45 @@ namespace VatsysLogger
         /// </summary>
         private void JumpTo(TimeSpan position)
         {
-            _server.JumpTo(position);
+            if (_server.JumpTo(position))
+            {
+                _audio?.JumpTo(position);
+            }
+        }
+
+        /// <summary>Keeps the controller's choice for Play audio and shows it.</summary>
+        private void SelectAudio(bool selected)
+        {
+            _audioWanted = selected;
+            if (_audio != null)
+            {
+                _audio.Selected = selected;
+            }
+
+            ShowAudio();
+        }
+
+        /// <summary>Play audio is usable only at 1x with an audio file; at other speeds it is greyed and comes back as chosen.</summary>
+        private void ShowAudio()
+        {
+            _playAudio.Enabled = _audio != null && (_server == null || _server.Speed == 1);
+            _playAudio.Selected = _playAudio.Enabled && _audioWanted;
+        }
+
+        /// <summary>Audio that failed is told once in the status line, and the option goes off.</summary>
+        private void CheckAudio()
+        {
+            var notice = _audio?.TakeNotice();
+            if (notice == null)
+            {
+                return;
+            }
+
+            _audio.Dispose();
+            _audio = null;
+            _audioNotice = notice;
+            SelectAudio(false);
+            ShowState();
         }
 
         /// <summary>
@@ -380,6 +426,8 @@ namespace VatsysLogger
                 _speeds[i].Enabled = usable && state != PlaybackServerState.Finished && (Speeds[i] == 1 || _effects.CanChangeSpeed);
                 _speeds[i].Selected = Speeds[i] == speed;
             }
+
+            ShowAudio();
         }
 
         private void ShowState()
@@ -411,6 +459,11 @@ namespace VatsysLogger
                     _status.Text = "Error: " + _server.Error;
                     break;
             }
+
+            if (_audioNotice != null)
+            {
+                _status.Text += " " + _audioNotice;
+            }
         }
 
         /// <summary>
@@ -422,6 +475,10 @@ namespace VatsysLogger
         {
             _connectWindowLock?.Dispose();
             _connectWindowLock = null;
+            _audio?.Dispose();
+            _audio = null;
+            _audioNotice = null;
+            SelectAudio(false);
             _driver.Clear();
             _effects.Reset();
             _server?.Dispose();
