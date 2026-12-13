@@ -45,6 +45,7 @@ How the plugin works and how it is used were inspired by the built-in playback o
 | **One-click playback** | Pick a recording and play it. vatSys connects to the plugin's local playback server by itself. |
 | **Player controls** | The same playback controls as EuroScope. |
 | **Full text message history** | Messages the controller sent and received, and the text instructions sent and received on the frequencies, are recorded for playback as well. |
+| **Audio recording and playback** | The voice on your frequencies can be kept with a recording and heard again in step with the traffic. |
 | **Password safety** | Your password or token is replaced before a login packet is stored. Your saved login is put back when playback ends, which keeps the controller's VATSIM account safe. |
 | **Works with every vatSys sector and plugin** | The plugin only records the FSD packets as they are. A recording does not depend on a particular vatSys version or plugin. |
 
@@ -70,8 +71,9 @@ To remove the plugin, close vatSys and delete the `VatsysLogger` folder.
 ## Record
 
 1. Open the **Logger** menu and tick **Record connections**. The setting is remembered and applies from the next connect.
-2. Connect and control as usual.
-3. After you disconnect, a small window asks **Keep this recording?** Choose **Keep** or **Discard**. Closing the window keeps the file.
+2. To keep the voice as well, tick **Record audio**. The first time, a window shows the privacy policy and asks you to agree.
+3. Connect and control as usual.
+4. After you disconnect, a small window asks **Keep this recording?** Choose **Keep** or **Discard**. Closing the window keeps the file.
 
 A recording is a plain text log in the same format as EuroScope's. Because the two radar clients differ, the contents may not be compatible with each other. Recordings are saved in:
 
@@ -80,6 +82,8 @@ Documents\vatSys Files\Recordings\
 ```
 
 Each file is named after the UTC time of its first packet and your callsign, for example `20261206_2125_ZSSS_APP.txt`.
+
+The audio is saved beside the recording under the same name, ending in `.audio`. **Discard** removes both files.
 
 ## Play back
 
@@ -97,7 +101,9 @@ While a recording is selected, the connect window shows a **Playback** server wi
 | Speed | Plays at 1x, 2x, 4x, 8x or 16x. |
 | Position bar | Shows the start time, the end time and the current time. Click it to jump ahead. |
 | Suppress alerts | Suppresses all alerts during playback. |
-| Play audio | TODO |
+| Play audio | Plays the recorded voice when the recording has an audio file. Audio is heard at 1x only. |
+
+All recorded frequencies are heard together on the output device chosen in vatSys's audio settings. Pilots sound as they did on the radio, and your own voice is played without radio effects. Coordination lines are not recorded. Speaker routing and additional output devices are not followed.
 
 Close the playback window to end playback. The connect window and your saved login go back to what they are for a normal connection.
 
@@ -105,11 +111,13 @@ Close the playback window to end playback. The connect window and your saved log
 
 A recording holds every packet the controller's vatSys sent and received during one connection, each with its time. That includes the callsigns, real names and network IDs of the pilots and controllers who were in range, and their text messages on your frequencies and to you.
 
+An audio file holds the voices of the pilots and controllers on your frequencies, and your own.
+
 Before you share a recording, be sure to consider the privacy of the other people in it.
 
 ## Roadmap
 
-- [ ] **AFV audio recording and playback.** Keep the voice on your frequencies with a recording and hear it again in step with the traffic.
+- [x] **AFV audio recording and playback.** Keep the voice on your frequencies with a recording and hear it again in step with the traffic.
 - [ ] **Playback from any position.** Jump to any point of a recording, forward or back.
 - [ ] **Full EuroScope log playback.** Play back log files written by EuroScope, not only vatSys Logger's own recordings.
 

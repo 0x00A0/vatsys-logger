@@ -4,6 +4,7 @@
 
 using System;
 using System.Reflection;
+using NAudio.CoreAudioApi;
 using RossCarlson.Vatsim.Network;
 using vatsys;
 using VatsysLogger.Core;
@@ -146,6 +147,31 @@ namespace VatsysLogger.Internals
         /// recording itself is made as usual.
         /// </summary>
         internal static readonly InternalTarget<VoiceFrameTap> VoiceFrames = Target("Recording audio", VoiceFrameTap.Apply);
+
+        /// <summary>
+        /// Reads the main output device chosen in vatSys's audio settings: the non-public
+        /// singleton <c>Audio.Instance</c>, its non-public property <c>OutputDevice</c> and that
+        /// device's <c>MMDevice</c>. The reader gives null while vatSys has no device. The
+        /// public API does not say which device the controller chose. When this is missing a
+        /// recording's audio plays on the Windows default device.
+        /// </summary>
+        internal static readonly InternalTarget<Func<MMDevice>> OutputDevice = Target<Func<MMDevice>>("Playing audio on vatSys's output device", () =>
+        {
+            var instance = Field(typeof(Audio).GetField("Instance", HiddenStatic), typeof(Audio));
+            var chosen = typeof(Audio).GetProperty("OutputDevice", HiddenInstance);
+            var device = chosen?.PropertyType.GetProperty("MMDevice", HiddenInstance | BindingFlags.Public);
+            if (instance == null || device == null || !chosen.CanRead || !device.CanRead || device.PropertyType != typeof(MMDevice))
+            {
+                return null;
+            }
+
+            return () =>
+            {
+                var audio = instance.GetValue(null);
+                var output = audio == null ? null : chosen.GetValue(audio);
+                return output == null ? null : (MMDevice)device.GetValue(output);
+            };
+        });
 
         internal static void Report(string message)
         {
