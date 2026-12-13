@@ -22,6 +22,15 @@
       <HintPath>$(VatSysDir)\bin\RossCarlson.Vatsim.Network.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- The audio libraries vatSys ships: voice frames are read from them while recording. -->
+    <Reference Include="GeoVR.Client">
+      <HintPath>$(VatSysDir)\bin\GeoVR.Client.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GeoVR.Shared">
+      <HintPath>$(VatSysDir)\bin\GeoVR.Shared.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="System.ComponentModel.Composition" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
