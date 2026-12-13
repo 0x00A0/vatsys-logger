@@ -57,7 +57,6 @@ namespace VatsysLogger
         private readonly RepeatedOperationDriver _driver;
 
         private readonly PlaybackEffects _effects = new PlaybackEffects();
-        private readonly Action<PlaybackMessage> _sendMessage;
 
         private PlaybackServer _server;
         private Action _restoreEntry;
@@ -123,7 +122,6 @@ namespace VatsysLogger
             _bar.PositionClicked += position => Guard(() => JumpTo(position));
 
             _driver = new RepeatedOperationDriver(new VatsysFdrControl(IsOnPlayback));
-            VatsysInternals.SendMessage.TryGet(out _sendMessage);
 
             // The clock runs on the server thread; the window reads its position a few times a second.
             // The same tick finds a connect window that vatSys creates after a recording was selected,
@@ -188,8 +186,10 @@ namespace VatsysLogger
             _recordedController = null;
             ShowDetails(Path.GetFileName(path), null);
 
-            if (!TryLoad(path, out var recording))
+            var why = RecordingFile.TryLoad(path, out var recording);
+            if (why != null)
             {
+                _status.Text = why;
                 return;
             }
 
@@ -231,31 +231,6 @@ namespace VatsysLogger
                 StopServer();
                 _status.Text = "Playback stopped: the connect window could not be locked. " + ex.Message;
             }));
-        }
-
-        /// <summary>Reads a recording, or says why the file cannot be played.</summary>
-        private bool TryLoad(string path, out IReadOnlyList<RecordedPacket> recording)
-        {
-            recording = null;
-            string text;
-            try
-            {
-                text = File.ReadAllText(path);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                _status.Text = "The file could not be read: " + ex.Message;
-                return false;
-            }
-
-            if (!RecordingFormat.TryRead(text, out var packets) || RecordingFormat.RecordedControllerCallsign(packets) == null)
-            {
-                _status.Text = "This file is not a " + PluginInfo.DisplayName + " recording.";
-                return false;
-            }
-
-            recording = packets;
-            return true;
         }
 
         /// <summary>
@@ -339,31 +314,7 @@ namespace VatsysLogger
             }
 
             _server.Finished(_driver.TakeFinished());
-            SendMessages(_server.TakeMessages(), onPlayback);
-        }
-
-        /// <summary>
-        /// Has vatSys show the text messages it would not show from a packet. Like the
-        /// operations they are dropped when vatSys is not on a playback connection.
-        /// </summary>
-        private void SendMessages(IReadOnlyList<PlaybackMessage> messages, bool onPlayback)
-        {
-            if (!onPlayback || _sendMessage == null)
-            {
-                return;
-            }
-
-            foreach (var message in messages)
-            {
-                try
-                {
-                    _sendMessage(message);
-                }
-                catch (Exception)
-                {
-                    // One message vatSys refuses must not stop playback.
-                }
-            }
+            _effects.ShowMessages(_server.TakeMessages(), onPlayback);
         }
 
         /// <summary>
