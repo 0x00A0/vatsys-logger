@@ -61,7 +61,7 @@ vatSys Logger 是 [vatSys](https://virtualairtrafficsystem.com/) 的一个插件
    Documents\vatSys Files\Profiles\<Profile>\Plugins\VatsysLogger\VatsysLogger.dll
    ```
 
-   压缩包里还有 `THIRD-PARTY-NOTICES.txt`，是插件所含的一个库的许可证。
+   压缩包里还有 `THIRD-PARTY-NOTICES.txt`，是插件所含的一个库的许可证；以及 `PRIVACY.txt`，是录制音频的隐私政策。
 
 4. 如果 Windows 拦截了文件，打开它的属性并勾选**解除锁定**。
 5. 用这个 Profile 启动 vatSys，菜单栏会出现 **Logger** 菜单。

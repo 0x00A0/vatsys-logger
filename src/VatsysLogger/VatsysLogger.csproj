@@ -18,6 +18,10 @@
       <HintPath>$(VatSysDir)\bin\vatSys.exe</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="VATSYSControls">
+      <HintPath>$(VatSysDir)\bin\VATSYSControls.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="RossCarlson.Vatsim.Network">
       <HintPath>$(VatSysDir)\bin\RossCarlson.Vatsim.Network.dll</HintPath>
       <Private>false</Private>
@@ -45,6 +49,9 @@
     <EmbeddedResource Include="$(PkgLib_Harmony)\lib\net472\0Harmony.dll" LogicalName="0Harmony.dll" Visible="false" />
     <!-- Goes into the plugin folder, so a release zip carries it. -->
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The privacy policy: beside the plugin for reading, and built in for the consent window. -->
+    <None Include="..\..\PRIVACY.txt" Link="PRIVACY.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\PRIVACY.txt" LogicalName="PRIVACY.txt" Visible="false" />
   </ItemGroup>
 
   <!-- MinVer sets AssemblyVersion to Major.0.0.0 only; the menu shows the full number. -->

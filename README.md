@@ -60,7 +60,7 @@ Requirements: Windows and vatSys.
    Documents\vatSys Files\Profiles\<Profile>\Plugins\VatsysLogger\VatsysLogger.dll
    ```
 
-   The zip also holds `THIRD-PARTY-NOTICES.txt`, the license of a library the plugin includes.
+   The zip also holds `THIRD-PARTY-NOTICES.txt`, the license of a library the plugin includes, and `PRIVACY.txt`, the privacy policy for recording audio.
 
 4. If Windows blocked the file, open its Properties and tick **Unblock**.
 5. Start vatSys with that profile. A **Logger** menu appears in the menu bar.
