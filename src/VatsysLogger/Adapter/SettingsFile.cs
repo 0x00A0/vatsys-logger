@@ -36,6 +36,25 @@ namespace VatsysLogger
             }
         }
 
+        /// <summary>Reads the settings and writes the file when there is none yet.</summary>
+        public PluginSettings LoadOrCreate()
+        {
+            var settings = Load();
+            try
+            {
+                if (!File.Exists(FilePath))
+                {
+                    Save(settings);
+                }
+            }
+            catch (Exception ex)
+            {
+                VatsysInternals.Report("Settings could not be saved: " + ex.Message);
+            }
+
+            return settings;
+        }
+
         public void Save(PluginSettings settings)
         {
             try

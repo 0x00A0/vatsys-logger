@@ -21,6 +21,8 @@ namespace VatsysLogger
         private readonly ConnectionRecorder _recorder;
         private PlaybackWindow _playbackWindow;
         private SavedRecordingWindow _savedRecordingWindow;
+        private PrivacyConsentWindow _consentWindow;
+        private ToolStripMenuItem _recordAudio;
 
         public string Name => PluginInfo.DisplayName;
 
@@ -28,13 +30,14 @@ namespace VatsysLogger
         {
             _recorder = new ConnectionRecorder(OnRecordingSaved, () => _playbackWindow?.IsOffering == true);
 
-            var settings = _settingsFile.Load();
+            var settings = _settingsFile.LoadOrCreate();
             _recorder.Enabled = settings.RecordConnections;
             _recorder.AudioEnabled = settings.RecordsAudio(PrivacyPolicy.CurrentVersion);
 
             try
             {
                 AddMenu();
+                ShowAudioChoice(settings);
             }
             catch (Exception ex)
             {
@@ -71,6 +74,10 @@ namespace VatsysLogger
             record.CheckedChanged += OnRecordConnectionsChanged;
             AddMenuItem(record);
 
+            _recordAudio = new ToolStripMenuItem("Record audio");
+            _recordAudio.Click += OnRecordAudioClicked;
+            AddMenuItem(_recordAudio);
+
             var playback = new ToolStripMenuItem("Playback");
             playback.Click += OnPlaybackClicked;
             AddMenuItem(playback);
@@ -92,17 +99,83 @@ namespace VatsysLogger
         {
             try
             {
-                var on = ((ToolStripMenuItem)sender).Checked;
-                _recorder.Enabled = on;
                 // Read first: the file holds other settings that must stay as they are.
                 var settings = _settingsFile.Load();
-                settings.RecordConnections = on;
-                _settingsFile.Save(settings);
+                settings.RecordConnections = ((ToolStripMenuItem)sender).Checked;
+                Apply(settings);
             }
             catch (Exception ex)
             {
                 VatsysInternals.Report("The recording setting could not change: " + ex.Message);
             }
+        }
+
+        /// <summary>
+        /// Runs on the GUI thread. Turning audio on needs the controller's agreement to the
+        /// privacy policy as it is now; the window asks for it when it is not on file.
+        /// </summary>
+        private void OnRecordAudioClicked(object sender, EventArgs e)
+        {
+            try
+            {
+                var settings = _settingsFile.Load();
+                if (settings.RecordsAudio(PrivacyPolicy.CurrentVersion))
+                {
+                    settings.RecordAudio = false;
+                    Apply(settings);
+                    return;
+                }
+
+                // Without the target there is nothing to turn on; the controller is told once.
+                if (!VatsysInternals.VoiceFrames.TryGet(out _))
+                {
+                    _recordAudio.Enabled = false;
+                    return;
+                }
+
+                if (settings.AgreedPrivacyPolicyVersion == PrivacyPolicy.CurrentVersion)
+                {
+                    settings.RecordAudio = true;
+                    Apply(settings);
+                    return;
+                }
+
+                if (_consentWindow == null || _consentWindow.IsDisposed)
+                {
+                    _consentWindow = new PrivacyConsentWindow(OnPrivacyPolicyAgreed);
+                }
+
+                WindowLayout.ShowOrBringForward(_consentWindow);
+            }
+            catch (Exception ex)
+            {
+                VatsysInternals.Report("The audio setting could not change: " + ex.Message);
+            }
+        }
+
+        /// <summary>Runs on the GUI thread, from the consent window.</summary>
+        private void OnPrivacyPolicyAgreed()
+        {
+            var settings = _settingsFile.Load();
+            settings.AgreedPrivacyPolicyVersion = PrivacyPolicy.CurrentVersion;
+            settings.RecordAudio = true;
+            Apply(settings);
+        }
+
+        /// <summary>Saves the settings and makes the recorder and the menu follow them. A change applies from the next connect.</summary>
+        private void Apply(PluginSettings settings)
+        {
+            _settingsFile.Save(settings);
+            _recorder.Enabled = settings.RecordConnections;
+            _recorder.AudioEnabled = settings.RecordsAudio(PrivacyPolicy.CurrentVersion);
+            ShowAudioChoice(settings);
+        }
+
+        /// <summary>Record audio is ticked only when audio will be recorded, and can change only while connections are recorded.</summary>
+        private void ShowAudioChoice(PluginSettings settings)
+        {
+            _recordAudio.Checked = settings.RecordsAudio(PrivacyPolicy.CurrentVersion);
+            _recordAudio.Enabled = settings.RecordConnections;
         }
 
         /// <summary>Runs on the recording writer thread once the file is closed.</summary>

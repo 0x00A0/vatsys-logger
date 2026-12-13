@@ -309,7 +309,7 @@ Releases are made by the repository owner:
 2. Tag `main` and push the tag, for example `git tag v0.2.0` then `git push origin v0.2.0`.
 3. Check the generated release notes and add migration steps for incompatible changes.
 
-A release is a zip of the plugin folder that unpacks into a profile's `Plugins` folder. It holds `VatsysLogger.dll` and `THIRD-PARTY-NOTICES.txt`.
+A release is a zip of the plugin folder that unpacks into a profile's `Plugins` folder. It holds `VatsysLogger.dll`, `THIRD-PARTY-NOTICES.txt` and `PRIVACY.txt`.
 
 If a released version has a problem, release a new patch version. Do not delete or move an existing tag.
 
